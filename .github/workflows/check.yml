@@ -1,0 +1,39 @@
+name: PayTag checks
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  local-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+          cache: npm
+      - run: npm ci
+      - run: cargo fmt --all --check
+      - run: cargo test --locked
+        env:
+          PAYTAG_EVENTS_PATH: ${{ github.workspace }}/fixtures/twins.xdr
+      - name: Compare native contract events with the SDK fixture
+        run: git diff --exit-code -- fixtures/twins.xdr
+      - name: Install Stellar CLI 30.1.0
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://github.com/stellar/stellar-cli/releases/download/v30.1.0/stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz -o stellar.tar.gz
+          echo '3b63e324c205273d06bced9a629b8b797b39bd160c75badfc261cebf0fcba67b  stellar.tar.gz' | sha256sum -c -
+          tar -xzf stellar.tar.gz stellar
+          install -m 755 stellar "$HOME/.cargo/bin/stellar"
+          stellar --version
+      - run: npm run build:vault
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser

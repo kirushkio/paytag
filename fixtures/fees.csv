@@ -1,0 +1,6 @@
+ref,customer,statement,label,amount,due,partial
+INV-101,C7,S1,Tuition,5.00,2027-01-15T12:00:00Z,false
+INV-102,C7,S1,Examination,2.00,2027-01-15T12:00:00Z,false
+INV-103,C7,S1,Library,1.00,2027-01-15T12:00:00Z,false
+INV-104,C7,S1,Laboratory,1.00,2027-01-15T12:00:00Z,false
+INV-105,C7,S1,Transportation,0.50,2027-01-15T12:00:00Z,false
