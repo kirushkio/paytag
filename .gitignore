@@ -1,0 +1,12 @@
+target/
+test_snapshots/
+node_modules/
+dist/
+.next/
+.env*
+!.env.example
+*.tsbuildinfo
+*.log
+playwright-report/
+test-results/
+.stellar/
