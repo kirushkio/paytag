@@ -258,7 +258,32 @@ fn failed_second_transfer_rolls_back_every_effect() {
     assert!(c.try_pay_batch(&f.payer, &f.intent, &200, &lines).is_err());
     let events = f.env.events().all();
     assert!(events.filter_by_contract(&f.token).events().is_empty());
-    assert!(events.filter_by_contract(&f.vault).events().len() <= 2);
+    let committed = events.filter_by_contract(&f.vault);
+    for event in committed.events() {
+        let xdr::ContractEventBody::V0(body) = &event.body;
+        assert_eq!(
+            body.topics[0],
+            xdr::ScVal::Symbol("registered".try_into().unwrap())
+        );
+    }
+    // Failed-call diagnostics prove the first transfer actually ran. They are never credit.
+    let trace = f.env.host().get_events().unwrap();
+    let rolled_back: std::vec::Vec<_> = trace
+        .0
+        .iter()
+        .filter(|e| e.failed_call && e.event.type_ == xdr::ContractEventType::Contract)
+        .map(|e| {
+            let xdr::ContractEventBody::V0(body) = &e.event.body;
+            body.topics[0].clone()
+        })
+        .collect();
+    assert_eq!(
+        rolled_back,
+        [
+            xdr::ScVal::Symbol("transfer".try_into().unwrap()),
+            xdr::ScVal::Symbol("allocated".try_into().unwrap()),
+        ]
+    );
     assert_eq!(f.balance(&f.payer), ONE);
     assert_eq!(c.get_vault_balance(), 0);
     assert_eq!(c.get_managed_held(), 0);
@@ -403,4 +428,82 @@ fn invalid_registrations_and_selections_leave_no_credit() {
     env.ledger().set_timestamp(500);
     assert_eq!(c.try_cancel_invoice(&2, &1), Err(Ok(Error::Closed)));
     assert_eq!(c.get_vault_balance(), 0);
+}
+
+#[test]
+fn five_line_fixture_is_atomic_on_the_local_host() {
+    let f = Fixture::new(95_000_000);
+    let c = f.client();
+    let mut drafts = Vec::new(&f.env);
+    let mut lines = Vec::new(&f.env);
+    let amounts = [
+        (10, 5 * ONE),
+        (11, 2 * ONE),
+        (1, ONE),
+        (u64::MAX, ONE),
+        (12, ONE / 2),
+    ];
+    for (id, units) in amounts {
+        drafts.push_back(Draft {
+            face: units,
+            ..f.draft(id)
+        });
+        lines.push_back(Line {
+            units,
+            ..f.line(id)
+        });
+    }
+    assert_eq!(c.register_many(&drafts), 5);
+    assert_eq!(c.pay_batch(&f.payer, &f.intent, &200, &lines), 95_000_000);
+    assert_eq!(
+        f.env
+            .events()
+            .all()
+            .filter_by_contract(&f.token)
+            .events()
+            .len(),
+        5
+    );
+    assert_eq!(c.get_vault_balance(), 95_000_000);
+    assert_eq!(c.get_managed_held(), 95_000_000);
+    for (id, units) in amounts {
+        assert_eq!(c.get_invoice(&id).unwrap().gross, units);
+        assert_eq!(c.get_payment_allocation(&f.key(id)).unwrap().gross, units);
+    }
+}
+
+#[test]
+fn only_remaining_due_is_collectible_after_a_partial_payment() {
+    let f = Fixture::new(5 * ONE);
+    let c = f.client();
+    c.register_invoice(&Draft {
+        face: 5 * ONE,
+        partial: true,
+        ..f.draft(1)
+    });
+    let first = Line {
+        units: 2 * ONE,
+        ..f.line(1)
+    };
+    c.pay_batch(&f.payer, &f.intent, &200, &vec![&f.env, first]);
+    let next = Id::from_array(&f.env, &[8; 32]);
+    assert_eq!(c.try_cancel_invoice(&1, &2), Err(Ok(Error::Closed)));
+    let rest = Line {
+        units: 3 * ONE,
+        version: 2,
+        ..f.line(1)
+    };
+    c.pay_batch(&f.payer, &next, &200, &vec![&f.env, rest]);
+    let inv = c.get_invoice(&1).unwrap();
+    assert_eq!((inv.gross, inv.version), (5 * ONE, 3));
+    assert_eq!(c.get_payment_allocation(&f.key(1)).unwrap().gross, 2 * ONE);
+    assert_eq!(
+        c.get_payment_allocation(&Key {
+            intent: next,
+            id: 1
+        })
+        .unwrap()
+        .gross,
+        3 * ONE
+    );
 }

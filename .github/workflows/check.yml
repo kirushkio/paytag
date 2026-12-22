@@ -23,6 +23,14 @@ jobs:
           PAYTAG_EVENTS_PATH: ${{ github.workspace }}/fixtures/twins.xdr
       - name: Compare native contract events with the SDK fixture
         run: git diff --exit-code -- fixtures/twins.xdr
+      - name: Install Stellar CLI 30.1.0
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://github.com/stellar/stellar-cli/releases/download/v30.1.0/stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz -o stellar.tar.gz
+          echo '3b63e324c205273d06bced9a629b8b797b39bd160c75badfc261cebf0fcba67b  stellar.tar.gz' | sha256sum -c -
+          tar -xzf stellar.tar.gz stellar
+          install -m 755 stellar "$HOME/.cargo/bin/stellar"
+          stellar --version
       - run: npm run build:vault
       - run: npm run typecheck
       - run: npm test

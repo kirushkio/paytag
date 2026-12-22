@@ -32,7 +32,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-Set CHROMIUM_PATH to use a system Chromium. For the contract install Rust via rustup. The project pins Rust 1.96.0 and Soroban SDK 30.1.0.
+Set CHROMIUM_PATH to use a system Chromium. For the contract install Rust via rustup. The project pins Rust 1.96.0 and Soroban SDK 30.1.0. Install [Stellar CLI 30.1.0](https://github.com/stellar/stellar-cli/releases/tag/v30.1.0) on PATH for the WASM build. The CLI finalizes the contract interface after compilation.
 
 ```sh
 cargo fmt --all --check
@@ -40,7 +40,16 @@ cargo test --locked
 npm run build:vault
 ```
 
-The native Soroban tests use an isolated ledger with synthetic balances and mocked authorizations. A payer with only enough for the first fee exercises rollback. A failed simulation alone cannot prove this.
+The native Soroban tests use an isolated ledger with synthetic balances and mocked authorizations. A payer with only enough for the first fee exercises rollback. The test verifies that a transfer and allocation appear in the failed invocation trace while balances, versions, allocations and successful events remain unchanged.
+
+The fixture in [twins.xdr](fixtures/twins.xdr) contains five base64 contract events exported from this local harness. The TypeScript tests verify the exact emitter, tagged transfers, allocations and batch event. Event IDs are synthetic. To reproduce the file and compare it with the committed data, run
+
+```sh
+PAYTAG_EVENTS_PATH="$PWD/fixtures/twins.xdr" cargo test --locked equal_amounts_preserve_routes_and_authorization
+git diff --exit-code -- fixtures/twins.xdr
+```
+
+This verifier expects a single portal invocation with ordered metadata. A live service must verify transaction success and hash independently, enforce event uniqueness per epoch in storage, and send ambiguous groups to review.
 
 ## Read-only network check
 
