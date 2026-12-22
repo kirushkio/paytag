@@ -1,5 +1,6 @@
 #![no_std]
 
+mod treasury;
 mod types;
 use soroban_sdk::{
     address_payload::AddressPayload, contract, contractimpl, token, Address, BytesN, Env,

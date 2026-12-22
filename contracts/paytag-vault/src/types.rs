@@ -75,6 +75,7 @@ pub enum Data {
     Invoice(u64),
     Batch(BytesN<32>),
     Allocation(Key),
+    Action(BytesN<32>),
 }
 
 #[contracterror]
@@ -95,6 +96,9 @@ pub enum Error {
     Deficit = 12,
     Missing = 13,
     Overflow = 14,
+    ActionUsed = 15,
+    InsufficientAvailable = 16,
+    InvalidAction = 17,
 }
 
 #[contractevent]
@@ -139,4 +143,46 @@ pub struct BatchPaid {
     pub payer: Address,
     pub count: u32,
     pub total: i128,
+}
+
+#[contracttype]
+#[derive(Clone)]
+pub enum Kind {
+    Refund,
+    Withdraw,
+}
+
+#[contracttype]
+#[derive(Clone)]
+pub struct Action {
+    pub kind: Kind,
+    pub key: Key,
+    pub to: Address,
+    pub units: i128,
+    pub at: u64,
+}
+
+#[contractevent]
+pub struct Refunded {
+    #[topic]
+    pub schema: u32,
+    #[topic]
+    pub action: BytesN<32>,
+    pub key: Key,
+    pub to: Address,
+    pub units: i128,
+    pub allocation_version: u32,
+    pub invoice_version: u32,
+}
+
+#[contractevent]
+pub struct Withdrawn {
+    #[topic]
+    pub schema: u32,
+    #[topic]
+    pub action: BytesN<32>,
+    pub key: Key,
+    pub to: Address,
+    pub units: i128,
+    pub allocation_version: u32,
 }

@@ -275,3 +275,132 @@ fn failed_second_transfer_rolls_back_every_effect() {
     );
     assert_eq!(c.get_invoice(&u64::MAX).unwrap().gross, 0);
 }
+
+#[test]
+fn allocation_limits_outflows_even_with_surplus() {
+    let f = Fixture::new(3 * ONE);
+    let c = f.client();
+    let lines = f.twins();
+    c.pay_batch(&f.payer, &f.intent, &200, &lines);
+    let token = token::Client::new(&f.env, &f.token);
+    token.transfer(&f.payer, MuxedAddress::new(&f.vault, 1), &ONE);
+    assert_eq!(c.get_managed_held(), 2 * ONE);
+    assert_eq!(c.get_vault_balance(), 3 * ONE);
+    let key = f.key(1);
+    let a = Id::from_array(&f.env, &[10; 32]);
+    let b = Id::from_array(&f.env, &[11; 32]);
+    f.env.set_auths(&[]);
+    assert!(c.try_withdraw(&key, &a, &ONE, &1).is_err());
+    f.env.mock_all_auths();
+    assert_eq!(c.withdraw(&key, &a, &(ONE / 2), &1), ONE / 2);
+    assert_eq!(f.balance(&c.get_config().treasury), ONE / 2);
+    assert_eq!(c.try_refund(&key, &a, &1, &2), Err(Ok(Error::ActionUsed)));
+    assert_eq!(c.try_refund(&key, &b, &1, &1), Err(Ok(Error::StaleVersion)));
+    assert_eq!(
+        c.try_refund(&key, &b, &(ONE / 2 + 1), &2),
+        Err(Ok(Error::InsufficientAvailable))
+    );
+    assert_eq!(c.refund(&key, &b, &(ONE / 2), &2), 0);
+    assert_eq!(c.get_action(&b).unwrap().to, f.payer);
+    assert_eq!(f.balance(&f.payer), ONE / 2);
+    assert_eq!(c.get_available_balance(&key), 0);
+    assert_eq!(c.get_managed_held(), ONE);
+    assert_eq!(c.get_vault_balance(), 2 * ONE);
+    let inv = c.get_invoice(&1).unwrap();
+    assert_eq!((inv.gross, inv.refunded, inv.version), (ONE, ONE / 2, 3));
+}
+
+#[test]
+fn partial_refund_closes_a_partly_paid_invoice() {
+    let f = Fixture::new(5 * ONE);
+    let c = f.client();
+    c.register_invoice(&Draft {
+        face: 5 * ONE,
+        partial: true,
+        ..f.draft(1)
+    });
+    let first = Line {
+        units: 2 * ONE,
+        ..f.line(1)
+    };
+    c.pay_batch(&f.payer, &f.intent, &200, &vec![&f.env, first]);
+    let action = Id::from_array(&f.env, &[8; 32]);
+    c.refund(&f.key(1), &action, &12_500_000, &1);
+    let next = Id::from_array(&f.env, &[9; 32]);
+    let rest = Line {
+        units: 3 * ONE,
+        version: 3,
+        ..f.line(1)
+    };
+    assert_eq!(
+        c.try_pay_batch(&f.payer, &next, &200, &vec![&f.env, rest]),
+        Err(Ok(Error::Closed))
+    );
+    assert_eq!(c.get_managed_held(), 7_500_000);
+}
+
+#[test]
+fn invalid_registrations_and_selections_leave_no_credit() {
+    let f = Fixture::new(4 * ONE);
+    let c = f.client();
+    let env = &f.env;
+    let bad = vec![env, f.draft(1), f.draft(1)];
+    assert_eq!(c.try_register_many(&bad), Err(Ok(Error::InvalidRoute)));
+    assert!(c.get_invoice(&1).is_none());
+    c.register_invoice(&f.draft(1));
+    c.register_invoice(&Draft {
+        group: f.intent.clone(),
+        ..f.draft(2)
+    });
+    for (lines, err) in [
+        (vec![env, f.line(1), f.line(1)], Error::InvalidRoute),
+        (vec![env, f.line(1), f.line(2)], Error::MixedGroup),
+        (
+            vec![
+                env,
+                Line {
+                    units: 1,
+                    ..f.line(1)
+                },
+            ],
+            Error::InvalidAmount,
+        ),
+        (
+            vec![
+                env,
+                Line {
+                    units: ONE + 1,
+                    ..f.line(1)
+                },
+            ],
+            Error::InvalidAmount,
+        ),
+        (
+            vec![
+                env,
+                Line {
+                    w: MuxedAddress::new(&f.token, 1).to_strkey(),
+                    ..f.line(1)
+                },
+            ],
+            Error::WrongVault,
+        ),
+    ] {
+        assert_eq!(
+            c.try_pay_batch(&f.payer, &f.intent, &200, &lines),
+            Err(Ok(err))
+        );
+    }
+    assert_eq!(c.cancel_invoice(&1, &1), 2);
+    let cancelled = Line {
+        version: 2,
+        ..f.line(1)
+    };
+    assert_eq!(
+        c.try_pay_batch(&f.payer, &f.intent, &200, &vec![env, cancelled]),
+        Err(Ok(Error::Closed))
+    );
+    env.ledger().set_timestamp(500);
+    assert_eq!(c.try_cancel_invoice(&2, &1), Err(Ok(Error::Closed)));
+    assert_eq!(c.get_vault_balance(), 0);
+}
