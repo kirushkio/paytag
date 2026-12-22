@@ -28,3 +28,20 @@ Use synthetic data and Testnet only. The maximum of five is a protocol ceiling. 
 - A classic account payment is bounded by signed 64-bit units even though contract accounting uses i128. JSON carries decimal strings.
 - An archived key needs restoration. An RPC history gap needs backfill. Neither condition is evidence of nonpayment.
 - A transaction hash groups the batch. A receipt requires a unique transfer and allocation pair. A confirmed refund appends history, closes collection and leaves original gross intact.
+
+## Local verification record
+
+The Stellar CLI 30.1.0 [generated interface](paytag-vault.interface.rs) contains 15 entry points from a development WASM build. To repeat that profile on Linux, create the ignored directory alias below in a clean checkout. Cargo writes dev output under debug while this CLI version looks under dev.
+
+```sh
+mkdir -p target/wasm32v1-none
+ln -s debug target/wasm32v1-none/dev
+npm run build:vault -- --profile dev
+stellar contract info interface --wasm target/wasm32v1-none/debug/paytag_vault.wasm
+```
+
+Use the release profile for deployment evaluation. The development artifact is unmeasured on Testnet. The default release command is `npm run build:vault`.
+
+Seven native tests cover the two equal charges, rollback, the five-line statement, two instalments, refund closure, invalid selections and outflow limits. Nine TypeScript tests include a comparison against five raw events from the isolated ledger. Four Chromium tests exercise the web statement from 320 to 1280 pixels wide. These are component and integration checks. The full acceptance scenarios also require the database, wallet and live RPC evidence.
+
+A read-only call to the public Testnet RPC returned Protocol 30. The USDC decimals simulation returned seven at ledger 6,387,687. Re-run the network check for each deployment epoch.

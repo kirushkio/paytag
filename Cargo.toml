@@ -3,6 +3,7 @@ resolver = "2"
 members = ["contracts/paytag-vault"]
 
 [profile.dev]
+overflow-checks = true
 debug = 0
 
 [profile.release]
