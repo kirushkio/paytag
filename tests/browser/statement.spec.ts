@@ -9,10 +9,10 @@ for (const width of [1280, 768, 390, 320]) {
     await expect(total).toContainText("9.50");
     await page.getByRole("button", { name: "Deselect all" }).click();
     await expect(review).toBeDisabled();
-    await page.getByText("Library", {exact: true}).click();
+    await page.getByRole("checkbox", {name: /Library/}).check();
     await expect(total).toContainText("1.00");
     await expect(page.getByRole("checkbox", {name: /Laboratory/})).not.toBeChecked();
-    await page.getByText("Laboratory", {exact: true}).click();
+    await page.getByRole("checkbox", {name: /Laboratory/}).check();
     await expect(total).toContainText("2.00");
     await review.click();
     const dialog = page.getByRole("dialog");
