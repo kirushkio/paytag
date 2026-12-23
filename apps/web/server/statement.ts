@@ -78,7 +78,7 @@ export async function post(db: Database, scope: string, proof: Proof) {
   });
 }
 
-export async function statement(db: Database, ctx: ReturnType<typeof context>, recover?: string): Promise<StatementData> {
+export async function statement(db: Database, ctx: ReturnType<typeof context>, recover?: string, strict=false): Promise<StatementData> {
   const {scope,payer} = ctx;
   if (digest(scope) !== archive.scopeHash) throw new Error("Wrong statement owner");
   let fees = await list(db, scope);
@@ -87,7 +87,7 @@ export async function statement(db: Database, ctx: ReturnType<typeof context>, r
     fees = await list(db, scope);
   }
   const {ingest} = await import("./ingest.ts");
-  const healthy = await ingest(db,ctx);
+  const healthy = await ingest(db,ctx,strict);
   fees = await list(db,scope);
   const [attempt] = await db.query<{hash:string; expiry:string}>(
     "select hash,until_epoch::text as expiry from paytag.attempt where scope=$1", [scope]);

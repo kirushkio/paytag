@@ -1,3 +1,4 @@
+import {safeFailure,type Stage} from "./diagnostics.ts";
 import assert from "node:assert/strict";
 import {rpc,scValToNative,StrKey,Transaction,xdr} from "@stellar/stellar-sdk";
 import {gateVault} from "../../../packages/stellar/src/gate-payment.ts";
@@ -144,16 +145,20 @@ async function audit(q:Query,ctx:Context) {
   }));
 }
 
-export async function ingest(db:Database,ctx:Context) {
+export async function ingest(db:Database,ctx:Context,strict=false) {
   const {scope,plan}=ctx;
   await db.query("insert into paytag.checkpoint(scope,next_ledger) values($1,$2) on conflict do nothing",[scope,String(first)]);
   const [state]=await db.query<{next_ledger:number}>("select next_ledger from paytag.checkpoint where scope=$1",[scope]);
   const start=state!.next_ledger;
+  let stage:Stage="HEALTH";
   try {
     const health=await server.getHealth();
     assert.equal(health.status,"healthy");
+    stage="GAP";
     assert.ok(start>=health.oldestLedger && start<=health.latestLedger+1,"Retention gap or reset");
+    stage="CONTRACT";
     assert.equal(await inspectVault(server,plan),"verified");
+    stage="PAGES";
     const end=health.latestLedger+1;
     const groups=new Map<string,rpc.Api.EventResponse[]>();
     for(let i=start;i<end;i+=9000) {
@@ -164,15 +169,20 @@ export async function ingest(db:Database,ctx:Context) {
     }
     if(start===first) assert.ok(groups.has("9ea8a36d689e7da90ab2e7e7d2af1a6f709171153225a953e8d94316e92e5bf7"));
     if(start<=6395564 && end>6395564) assert.ok(groups.has("9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d"));
+    stage="PROOF";
     const writes: Array<(q:Query)=>Promise<void>>=[];
     for(const group of groups.values()) writes.push(await verifyGroup(group,ctx,db));
+    stage="PROJECTION";
     await advance(db,scope,start,end,async q=>{
       for(const write of writes) await write(q);
+      stage="AUDIT";
       await audit(q,ctx);
+      stage="PROJECTION";
     });
     return true;
-  } catch {
+  } catch (error) {
     await db.query("update paytag.checkpoint set suspended=true where scope=$1 and next_ledger=$2",[scope,String(start)]);
+    if (strict) throw safeFailure(stage,error);
     return false;
   }
 }

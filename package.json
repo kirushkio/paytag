@@ -19,7 +19,7 @@
     "start": "npm run start -w @paytag/web",
     "test:browser": "playwright test",
     "deploy:build": "node --env-file-if-exists=apps/web/.env.local --use-env-proxy --use-system-ca scripts/release.ts && npm run build",
-    "deploy:start": "node -e \"if (!process.env.DATABASE_URL || process.env.PAYTAG_LOCAL_DB) throw Error(\\\"Hosted database configuration required\\\")\" && npm run db:sync -w @paytag/web && npm run start -w @paytag/web -- --hostname 0.0.0.0"
+    "deploy:start": "npm run db:sync -w @paytag/web -- --hosted && npm run start -w @paytag/web -- --hostname 0.0.0.0"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0"

@@ -1,3 +1,4 @@
+import {StartupFailure, safeFailure} from "./diagnostics.ts";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import postgres from "postgres";
@@ -9,27 +10,44 @@ export type Database = {
   close: () => Promise<void>;
 };
 
+export function hostedOptions(url:string) {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+    const password = decodeURIComponent(parsed.password);
+    if (!password || /^\[.*\]$/.test(password) || /[\s#]/.test(url) ||
+        !["postgres:", "postgresql:"].includes(parsed.protocol)) throw new Error();
+  } catch { throw new StartupFailure("URI"); }
+  const project = "wbxgrwezwfszfbcfpfgz";
+  const direct = parsed.hostname === "db."+project+".supabase.co" && parsed.username === "postgres";
+  const pooler = parsed.hostname.endsWith(".pooler.supabase.com") && parsed.username === "postgres."+project;
+  if (!(pooler || direct) || parsed.pathname !== "/postgres") throw new StartupFailure("PROJECT");
+  if ((parsed.port && parsed.port !== "5432") || parsed.searchParams.get("sslmode")==="disable") {
+    throw new StartupFailure("MODE");
+  }
+  // Pass explicit fields. Never let URI options override verified TLS or connection settings.
+  return {host:parsed.hostname,port:5432,username:parsed.username,password:decodeURIComponent(parsed.password),
+    database:"postgres",ssl:{rejectUnauthorized:true,servername:parsed.hostname},prepare:false,
+    max:3,connect_timeout:10,idle_timeout:20,onnotice:()=>{}};
+}
+
 export async function connect(url?: string, localPath?: string): Promise<Database> {
-  const schema = readFileSync(resolve(process.cwd(), "server/schema.sql"), "utf8");
+  let schema: string;
+  try { schema = readFileSync(resolve(process.cwd(), "server/schema.sql"), "utf8"); }
+  catch { throw new StartupFailure("SCHEMA"); }
   if (url) {
-    const parsed = new URL(url);
-    if (!["postgres:", "postgresql:"].includes(parsed.protocol) ||
-        !(parsed.hostname === "db.wbxgrwezwfszfbcfpfgz.supabase.co" ||
-          (parsed.hostname.endsWith(".pooler.supabase.com") && parsed.username === "postgres.wbxgrwezwfszfbcfpfgz"))) {
-      throw new Error("Check the PayTag Batch Supabase connection URI.");
-    }
-    // Pin the endpoint and TLS policy even if the copied URI contains query options.
-    parsed.search = "";
-    const db = postgres(parsed.toString(), {ssl: {rejectUnauthorized: true}, prepare: false, max: 3, connect_timeout: 10,
-      idle_timeout: 20, onnotice: () => {}});
+    const db = postgres(hostedOptions(url));
     const adapt = (sql: Pick<typeof db, "unsafe">): Query =>
       async <T extends object>(text: string, args: string[] = []) => Array.from(await sql.unsafe<T[]>(text, args));
+    let connected = false;
     try {
+      await db.unsafe("select 1");
+      connected = true;
       await db.begin(async sql => {
         await sql.unsafe("select pg_advisory_xact_lock(684023)");
         await sql.unsafe(schema).simple();
       });
-    } catch (e) { await db.end(); throw e; }
+    } catch (e) { await db.end(); throw safeFailure(connected ? "SCHEMA":"CONNECT",e); }
     return {query: adapt(db), atomic: async work => await db.begin(sql => work(adapt(sql))) as Awaited<ReturnType<typeof work>>,
       close: () => db.end()};
   }

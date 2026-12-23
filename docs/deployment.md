@@ -19,3 +19,23 @@ The release targets a long-running Node web service. The hosted database is pend
 6. For unattended ingestion configure a scheduled job using the same release and environment. Run `npm run db:sync -w @paytag/web` every five minutes. Alert on nonzero exit. If using an independent checkout, run the release verification build first. Keep backups and monitor RPC retention.
 
 Rollback by stopping checkout, preserving the database and restoring the last compatible build. Never disable TLS, reset the checkpoint or enable local fallback to mask a hosted failure. A Testnet reset requires a new verified deployment and isolated database scope.
+
+## Render startup diagnostics
+
+Keep the repository root as the service root. The workspace command runs in `apps/web`, so the checked release resolves to `target/wasm32v1-none/release/paytag_vault.wasm` at repository root. The hosted command refuses embedded storage and exits before starting Next if a required check fails.
+
+In Render select **Logs**, search for `[PAYTAG_` and use the first failure after any success markers. The markers `PAYTAG_VAULT_OK` and `PAYTAG_DB_OK` confirm release loading and schema initialization respectively. No credential, URI, driver message or stack trace is needed.
+
+| Code or suffix | Action |
+|---|---|
+| CONFIG | Set DATABASE_URL in the service runtime environment. Remove PAYTAG_LOCAL_DB entirely. |
+| URI / PROJECT / MODE | Use Supabase Connect → Session pooler. Use port 5432, database postgres and the project-specific username. Paste the URI alone without surrounding quotes. Percent-encode the password once. Do not use transaction port 6543. |
+| CONNECT_AUTH | Recheck the database user's password and username in the hosting secret field. |
+| CONNECT_HOST / CONNECT_NETWORK / CONNECT_TIMEOUT | Check the current Session pooler host, project availability and whether Supabase network restrictions allow the Render service's outbound addresses. |
+| CONNECT_TLS | Verify the hostname and trust chain. If the issuer is untrusted, obtain the correct CA from Supabase, add it in Render as a secret file named supabase-ca.crt and set NODE_EXTRA_CA_CERTS=/etc/secrets/supabase-ca.crt. Do not disable certificate verification. |
+| SCHEMA_PRIVILEGE | Confirm the database role can create the private schema, tables and RLS policies. |
+| WASM / VAULT | Check the root, build command and three public role values, then rebuild. |
+| HEALTH / CONTRACT / PAGES / PROOF / GAP / AUDIT | Check Testnet RPC health, retained ledgers, contract state and [recovery procedures](gate3.md) before retrying. |
+| PROJECTION / SYNC | Review receipt consistency and checkpoint status. Preserve existing data. |
+
+The driver pins certificate and hostname verification, sets SNI, and disables prepared statements. No PGSSLMODE or sslmode override is required. Never set NODE_TLS_REJECT_UNAUTHORIZED=0.
