@@ -7,15 +7,15 @@
 - Library + Laboratory · 2.00 USDC · Ledger 6395564 · [9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d](https://horizon-testnet.stellar.org/transactions/9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d)
 - Tuition + Examination + Transportation · 7.50 USDC · Ledger 6400645 · [125ddbdd0ca1aac057457f341c992dd7fc77f8ebd2d77ab4748129411fdfd6e7](https://horizon-testnet.stellar.org/transactions/125ddbdd0ca1aac057457f341c992dd7fc77f8ebd2d77ab4748129411fdfd6e7)
 
-## Release Recording 01
+- Recording 01 · 4.50 USDC · Ledger 6400979 · [9ee69d92f2f87f379b9d8cf3881f9ace0dd1158345a47e4ecc58a1cb61176f0c](https://horizon-testnet.stellar.org/transactions/9ee69d92f2f87f379b9d8cf3881f9ace0dd1158345a47e4ecc58a1cb61176f0c)
 
-1. Keep the service, database, environment and build commands. Deploy the updated branch before any registration. Confirm both startup markers and a successful sync. Before registration expect five paid invoices, two receipts and zero open. No migration or reset is needed.
-2. Merge [PR #2](https://github.com/kirushkio/paytag/pull/2) after checks. In Render open the service → Settings → Build & Deploy → Branch → Edit. Set `main` and save. If necessary use Manual Deploy → Deploy latest commit. Verify the merge commit, logs and both receipts before deleting the old branch.
-3. Follow the [two screenshot checkpoints](demo.md). After registration expect ten invoices, five paid and two receipts. A successful full recording payment produces ten paid and three receipts. Keep the registration-capable release deployed after registration. Older code cannot reconcile the new routes.
+## Judge access
+
+Deploy main with the existing service commands and environment. Confirm both startup markers and successful reconciliation of 10 paid invoices and three receipts. Open [Judge Proof](https://paytag-su4r.onrender.com/judge-proof) in a signed-out browser. Both / and /judge-proof should show 14.00 USDC paid without a wallet. The static snapshot does not change on database refresh. Only publish additional public evidence after verification and approval. Private wallet access is at /customer.
 
 ## Recreate the service
 
-1. In Render select **New → Web Service → Git Provider → kirushkio/paytag**. Use branch **build/gate-3** or its merged commit, Node runtime and the repository root. Select a region near the Supabase project.
+1. In Render select **New → Web Service → Git Provider → kirushkio/paytag**. Use branch **main**, Node runtime and the repository root. Select a region near the Supabase project.
 2. Set **Build Command** to `npm ci --include=dev && npm run deploy:build`. Set **Start Command** to `npm run deploy:start`. Set **Health Check Path** to `/`. The build fetches the pinned release from Testnet if absent and verifies its checksum, contract settings and public account scope.
 3. Under **Environment → Add Environment Variable** enter the following names. Copy the public Testnet values from the existing configuration. Enter the database value directly in the hosting secret field. Leave PAYTAG_LOCAL_DB unset.
 

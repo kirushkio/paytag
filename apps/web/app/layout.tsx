@@ -5,7 +5,7 @@ import "./style.css";
 
 export const metadata: Metadata = {
   title: "Fee statement · PayTag Batch",
-  description: "Preview a synthetic college fee statement for Stellar Testnet.",
+  description: "Inspect three settled USDC batches and their tagged invoice allocations on Stellar Testnet.",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

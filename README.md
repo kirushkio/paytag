@@ -1,31 +1,43 @@
 # PayTag Batch
 
-[Open PayTag on Stellar Testnet](https://paytag-su4r.onrender.com/). Render Free may sleep. Open the site a minute or two before judging or recording and wait for the statement to load.
+**[Judge Proof — view all 10 paid invoices](https://paytag-su4r.onrender.com/judge-proof)** · [Live app](https://paytag-su4r.onrender.com/) · [GitHub README](https://github.com/kirushkio/paytag#readme)
 
-- Hosted startup verified by the operator with `[PAYTAG_VAULT_OK]` and `[PAYTAG_DB_OK] PostgreSQL TLS and schema ready.`
-- Vault `CAXGUYMOAYK6BV3KDXP2Y4J2DQ5JAXZMHBS5Z4JTTB2PPMWOCG6RGZEX`
-- Library + Laboratory · 2.00 USDC · Ledger 6395564 · [9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d](https://horizon-testnet.stellar.org/transactions/9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d)
-- Tuition + Examination + Transportation · 7.50 USDC · Ledger 6400645 · [125ddbdd0ca1aac057457f341c992dd7fc77f8ebd2d77ab4748129411fdfd6e7](https://horizon-testnet.stellar.org/transactions/125ddbdd0ca1aac057457f341c992dd7fc77f8ebd2d77ab4748129411fdfd6e7)
+Three verified Stellar Testnet payments settled **14.00 USDC**. All ten demo invoices are paid. **0.00 USDC outstanding.** No Varial installation, authentication, funding or secrets are needed. Render Free may take a minute to wake up.
 
-PayTag lets a college distinguish two equal USDC fees in one Stellar transaction. Each invoice has a tagged vault address. One Varial payment signature authorizes the selected transfers, and the server checks the matching allocations before issuing a receipt.
+## Verify the batches
 
-**Stellar Testnet only.** Use synthetic records. The public five-invoice demo is read-only. Private checkout uses real Testnet transactions and accepts up to five open invoices. Do not transfer funds directly to a sample address.
+Open a batch to compare each invoice route with its transfer and allocation IDs. In the third batch, Art studio, Music room and Printing each cost 0.50 USDC. Distinct tags let the vault allocate each payment to the right invoice. Select a hash to inspect its Horizon transaction.
 
-[Two-minute demo](docs/demo.md) · [Verified payment](docs/gate1.md) · [Private statement](docs/gate2.md) · [Evidence recovery](docs/gate3.md) · [Deployment](docs/deployment.md)
+Vault contract · `CAXGUYMOAYK6BV3KDXP2Y4J2DQ5JAXZMHBS5Z4JTTB2PPMWOCG6RGZEX`
 
-## Reproduce the demo
+| Paid batch | USDC | Ledger | Transaction |
+|---|---:|---:|---|
+| Library + Laboratory | 2.00 | 6395564 | [9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d](https://horizon-testnet.stellar.org/transactions/9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d) |
+| Tuition + Examination + Transportation | 7.50 | 6400645 | [125ddbdd0ca1aac057457f341c992dd7fc77f8ebd2d77ab4748129411fdfd6e7](https://horizon-testnet.stellar.org/transactions/125ddbdd0ca1aac057457f341c992dd7fc77f8ebd2d77ab4748129411fdfd6e7) |
+| Art studio + Music room + Field trip + Sports + Printing | 4.50 | 6400979 | [9ee69d92f2f87f379b9d8cf3881f9ace0dd1158345a47e4ecc58a1cb61176f0c](https://horizon-testnet.stellar.org/transactions/9ee69d92f2f87f379b9d8cf3881f9ace0dd1158345a47e4ecc58a1cb61176f0c) |
 
-| Invoice | USDC | Original private statement |
-|---|---:|---|
-| Tuition | 5.00 | Paid |
-| Examination | 2.00 | Paid |
-| Library | 1.00 | Paid |
-| Laboratory | 1.00 | Paid |
-| Transportation | 0.50 | Paid |
+### Verified allocations
 
-The original statement is settled. Five tagged transfers and five allocations total **9.50 USDC**, with **0.00 USDC outstanding**. The first payment had one observed signing prompt. The second has one on-chain signature. Wallet prompts cannot be counted from ledger data.
+| Invoice | Allocated USDC | Route tag | Allocation event |
+|---|---:|---|---|
+| Library | 1.00 | `14465872984186977060` | `0027468738219520000-0000000001` |
+| Laboratory | 1.00 | `18222267106187372418` | `0027468738219520000-0000000003` |
+| Tuition | 5.00 | `4262205668486519744` | `0027490560948400128-0000000001` |
+| Examination | 2.00 | `6897776364166304945` | `0027490560948400128-0000000003` |
+| Transportation | 0.50 | `1695017776983241962` | `0027490560948400128-0000000005` |
+| Art studio | 0.50 | `5587874033567678088` | `0027491995467481088-0000000001` |
+| Music room | 0.50 | `163637951967678831` | `0027491995467481088-0000000003` |
+| Field trip | 2.00 | `15841916687082514485` | `0027491995467481088-0000000005` |
+| Sports | 1.00 | `18186964877873933412` | `0027491995467481088-0000000007` |
+| Printing | 0.50 | `762043060853969335` | `0027491995467481088-0000000009` |
 
-[Recording 01](docs/demo.md) adds five distinct fees totaling 4.50 USDC after Merchant registration. The public 9.50 example stays read-only. The private view keeps both original receipts.
+The [public snapshot](apps/web/app/judge-proof/verified.json) contains only these selected Testnet records and their matching event IDs. It was checked against RPC transaction results, indexed events and vault state. Horizon history may expire. The public page makes no private statement request.
+
+The [private statement](https://paytag-su4r.onrender.com/customer) remains restricted to the configured Customer. These invoices cannot be paid again. Never share wallet credentials. A separate, explicitly labeled sample allows read-only selection practice.
+
+[Judge walkthrough](docs/demo.md) · [Gate 1 evidence](docs/gate1.md) · [Private statement](docs/gate2.md) · [Evidence recovery](docs/gate3.md) · [Deployment](docs/deployment.md)
+
+## Local development
 
 Use Node 24.22.3 and npm from the repository root. For the public sample alone run `npm ci`, then `npm run dev` and open [localhost:3000](http://localhost:3000).
 
@@ -40,7 +52,7 @@ npm start
 
 The release check downloads the deployed WASM when absent, verifies its pinned digest and checks the configured vault. A source build is available with Stellar CLI 30.1.0 and `npm run build:vault`. Use one local database process at a time. Stop the web server before running standalone sync. A complete deployment history within RPC retention is required for a fresh database.
 
-Choose Customer in Varial, switch to Test Net and select **Unlock with Varial**. Sign the read-only message. Inspect the paid invoices and print the receipt. A separate payment signature is required to pay any remaining fee. After an interruption, refresh the private statement to recover the stored hash before attempting another payment.
+Open `/customer`. Choose Customer in Varial, switch to Test Net and select **Unlock with Varial**. Sign the read-only message. Inspect the paid invoices and print the receipt. A separate payment signature is required to pay any remaining fee. After an interruption, refresh the private statement to recover the stored hash before attempting another payment.
 
 ## How settlement works
 
@@ -65,4 +77,4 @@ Build with the release and public role settings to exercise wallet browser tests
 
 ## Release boundaries
 
-This is a single-vault Testnet demo. Three simulation rounds covered sizes 1–5. The two-line and three-line payments have confirmed receipts. No mainnet, partial checkout, surplus returns, general multi-customer issuance or automatic archival backfill is enabled. See [deployment and rollback](docs/deployment.md) before hosting.
+This is a single-vault Testnet demo. Three simulation rounds covered sizes 1–5. The two-line, three-line and five-line payments have confirmed receipts. No mainnet, partial checkout, surplus returns, general multi-customer issuance or automatic archival backfill is enabled. See [deployment and rollback](docs/deployment.md) before hosting.

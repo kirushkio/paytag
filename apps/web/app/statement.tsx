@@ -1,4 +1,5 @@
 "use client";
+import {Brand} from "./brand";
 
 import { Access, Receipts, usePrivateStatement } from "./private-statement";
 import { liveLimit } from "../../../packages/stellar/src/checkout";
@@ -12,17 +13,6 @@ import { formatAmount, totalPayment } from "../../../packages/domain/src/money";
 
 type Invoice = { ref: string; label: string; units: string; due: string; route: string; w: string };
 const icons = [GraduationCap, FilePenLine, BookOpen, FlaskConical, BusFront];
-
-function Brand() {
-  return <div className="brand">
-    <svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true">
-      <path fill="#889bff" d="M4 18 19 3h13a4 4 0 0 1 4 4v13L20 36a4 4 0 0 1-5.6 0L4 25.6a5.4 5.4 0 0 1 0-7.6Z"/>
-      <path fill="#3e60f6" d="M4 18 19 3h7L10 19a4 4 0 0 0 0 5.6l10.6 10.8-.6.6a4 4 0 0 1-5.6 0L4 25.6a5.4 5.4 0 0 1 0-7.6Z"/>
-      <circle cx="27" cy="12" r="3.6" fill="#080f21"/>
-    </svg>
-    PayTag <span>Batch</span>
-  </div>;
-}
 
 function Waves() {
   return <svg className="waves" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true">
@@ -69,10 +59,12 @@ function Route({ invoice }: { invoice: Invoice }) {
 }
 
 export default function Statement({ invoices: sample, wallets, release }: { invoices: Invoice[]; wallets: Wallets; release: string }) {
+  const [preview,setPreview] = useState(false);
   const [selected, setSelected] = useState(() => sample.map(item => item.ref));
   const [view, setView] = useState<"review" | "help">("review");
   const dialog = useRef<HTMLDialogElement>(null);
   const session = usePrivateStatement(wallets.Customer, () => {
+    setPreview(false);
     setSelected([]);
     dialog.current?.close();
   });
@@ -106,23 +98,25 @@ export default function Statement({ invoices: sample, wallets, release }: { invo
         <div>
           <div className="college"><Landmark size={18}/>Northbridge College</div>
           <h1>Fee statement</h1>
-          <p>{live ? "Choose up to five invoices per Testnet payment." : "Five-invoice demo · Review sample fees without sending funds."}</p>
+          <p>{live ? "Choose up to five invoices per Testnet payment." : "All 10 demo invoices paid · 14.00 USDC settled · 0.00 USDC outstanding."}</p>
         </div>
         <button className="print" onClick={() => window.print()}><Printer size={17}/>Print statement</button>
       </div>
       {wallets.Customer && release && <Access session={session}/>}
       {!live && Object.values(wallets).some(Boolean) && <TrustlinePanel wallets={wallets} release={release} />}
-      <div className="columns">
+      {!live && <div className="proofLinks"><a href="/judge-proof">Judge Proof · View 3 paid batches</a>
+        <button className="link" onClick={()=>setPreview(!preview)}>{preview ? "Hide sample" : "Try a separate read-only sample"}</button></div>}
+      {(live || preview) && <div className="columns">
         <section className="panel">
           <div className="panelTitle">
-            <h2>Open invoices <span>{invoices.length}</span></h2>
+            <h2>{live ? "Open invoices" : "Sample only"} <span>{invoices.length}</span></h2>
             <button className="link" disabled={!invoices.length || session.blocked}
               onClick={() => setSelected(all ? [] : invoices.slice(0,live ? liveLimit : invoices.length).map(item => item.ref))}>
               {all ? "Deselect all" : live && invoices.length > liveLimit ? "Select first five" : "Select all"}
             </button>
           </div>
           <div className="head row" aria-hidden="true">
-            <span>Invoice</span><span>Due date</span><span>Amount (USDC)</span>
+            <span>Invoice</span><span>{live ? "Due date" : "Sample date"}</span><span>Amount (USDC)</span>
           </div>
           {invoices.map((item, i) => {
             const Icon = icons[sample.findIndex(s=>s.ref===item.ref)] ?? icons[i];
@@ -133,14 +127,14 @@ export default function Statement({ invoices: sample, wallets, release }: { invo
                 <input type="checkbox" checked={checked} disabled={!!live && (session.blocked || (!checked && count >= liveLimit))} onChange={() => toggle(item.ref)} />
                 <span className="box">{checked && <Check size={14} strokeWidth={3}/>}</span>
                 <span className={`icon shade${i}`}><Icon size={21} strokeWidth={1.8}/></span>
-                <span>{item.label}<small>{item.ref}</small><time className="mobileDate">Due {deadline}</time></span>
+                <span>{item.label}<small>{item.ref}</small><time className="mobileDate">{live ? "Due " : "Sample "}{deadline}</time></span>
               </span>
               <time className="date" dateTime={item.due}>{deadline}</time>
               <strong>{formatAmount(BigInt(item.units))}</strong>
             </label>;
           })}
           {!invoices.length && <p className="panelTitle">All invoices have been paid.</p>}
-          <div className="balance">Total outstanding <strong>{due} USDC</strong></div>
+          <div className="balance">{live ? "Total outstanding" : "Sample total"} <strong>{due} USDC</strong></div>
         </section>
         <aside>
           <section className="panel payment">
@@ -166,7 +160,7 @@ export default function Statement({ invoices: sample, wallets, release }: { invo
             <p>{live ? "Review one batch in Varial. A receipt appears after all transfers and allocations are verified." : "These sample invoices are for review only. Trustline setup is a separate Testnet action."}</p>
           </div></div>
         </aside>
-      </div>
+      </div>}
       {live && <Receipts fees={live.fees}/>}
     </main>
     <dialog ref={dialog} aria-labelledby="dialog-title">

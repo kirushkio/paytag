@@ -37,7 +37,7 @@ test("wallet login separates the demo from paid receipts and locks pending check
         networkDetails:{network:"TESTNET",networkPassphrase:passphrase}},location.origin);
     });
   }, Networks.TESTNET);
-  await page.goto("/");
+  await page.goto("/customer");
   const unlock=page.getByRole("button",{name:"Unlock with Varial"});
   test.skip(!await unlock.count(), "Requires release and Testnet configuration.");
   payer = (await page.locator(".trustAccount code").textContent())!;

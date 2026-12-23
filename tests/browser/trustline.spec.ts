@@ -34,7 +34,7 @@ test("selecting a role builds only its Testnet USDC trustline and respects cance
       window.postMessage(response, location.origin);
     });
   }, Networks.TESTNET);
-  await page.goto("/");
+  await page.goto("/customer");
   const selector = page.getByRole("combobox", {name: "Varial account"});
   test.skip(!await selector.count(), "Requires the three Testnet role addresses at build time.");
   const create = page.getByRole("button", {name: "Create USDC Trustline"});
