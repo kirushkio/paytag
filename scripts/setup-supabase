@@ -1,0 +1,84 @@
+#!/usr/bin/python3
+"""Local one-time setup for PayTag Batch. No network calls or command-line secrets."""
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+from urllib.parse import quote
+
+ENV = Path(__file__).resolve().parents[1] / "apps/web/.env.local"
+PREFIX = "postgresql://postgres.wbxgrwezwfszfbcfpfgz:"
+HOST = "@aws-1-eu-west-1.pooler.supabase.com:5432/postgres"
+
+
+def save(password, path=ENV):
+    if (not password.strip() or password.startswith(("postgres://", "postgresql://", "DATABASE_URL="))
+            or password == "[YOUR-DATABASE-PASSWORD]" or any(c in password for c in "\r\n\0")):
+        return "Enter only your original database password, without the URI."
+    if path.is_symlink() or not path.is_file():
+        return "Could not find the PayTag environment file."
+    original = path.read_bytes()
+    keys = re.findall(rb"(?m)^[ \t]*(?:export[ \t]+)?DATABASE_URL[ \t]*=[^\n]*", original)
+    if keys != [b"DATABASE_URL="]:
+        return "DATABASE_URL is no longer empty. Nothing was overwritten."
+    uri = (PREFIX + quote(password, safe="") + HOST).encode("ascii")
+    updated = re.sub(rb"(?m)^DATABASE_URL=$", b"DATABASE_URL=" + uri, original)
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".env.", delete=False) as out:
+        tmp = Path(out.name)
+        try:
+            out.write(updated)
+            out.flush()
+            os.fsync(out.fileno())
+            if path.read_bytes() != original:
+                return "Settings changed. Nothing was overwritten."
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
+    return None
+
+
+def main():
+    if len(sys.argv) != 1:
+        sys.exit("Run setup without arguments.")
+    if sys.stdin.isatty():
+        import getpass
+        error = save(getpass.getpass("Supabase database password (hidden): "))
+        if error:
+            sys.exit(error)
+        print("Saved DATABASE_URL.")
+        return
+
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+    dialog = Gtk.Dialog(title="PayTag Batch · Supabase")
+    dialog.set_border_width(18)
+    dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+    dialog.add_button("Save", Gtk.ResponseType.OK)
+    dialog.set_default_response(Gtk.ResponseType.OK)
+    box = dialog.get_content_area()
+    box.set_spacing(12)
+    box.add(Gtk.Label(label="Enter the database password only. PayTag will build the URI."))
+    entry = Gtk.Entry(visibility=False, activates_default=True)
+    entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+    box.add(entry)
+    dialog.show_all()
+    while dialog.run() == Gtk.ResponseType.OK:
+        try:
+            error = save(entry.get_text())
+        except OSError:
+            error = "Unable to save. Check workspace file permissions."
+        entry.set_text("")
+        status = Gtk.MessageDialog(transient_for=dialog, modal=True,
+            message_type=Gtk.MessageType.ERROR if error else Gtk.MessageType.INFO,
+            buttons=Gtk.ButtonsType.OK, text=error or "Saved DATABASE_URL in apps/web/.env.local.")
+        status.run()
+        status.destroy()
+        if not error:
+            break
+    dialog.destroy()
+
+
+if __name__ == "__main__":
+    main()
