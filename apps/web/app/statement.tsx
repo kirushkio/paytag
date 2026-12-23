@@ -66,7 +66,7 @@ function Route({ invoice }: { invoice: Invoice }) {
   </details>;
 }
 
-export default function Statement({ invoices, wallets }: { invoices: Invoice[]; wallets: Wallets }) {
+export default function Statement({ invoices, wallets, release }: { invoices: Invoice[]; wallets: Wallets; release: string }) {
   const [selected, setSelected] = useState(() => invoices.map(item => item.ref));
   const [view, setView] = useState<"review" | "help">("review");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -102,7 +102,7 @@ export default function Statement({ invoices, wallets }: { invoices: Invoice[]; 
         </div>
         <button className="print" onClick={() => window.print()}><Printer size={17}/>Print statement</button>
       </div>
-      {Object.values(wallets).some(Boolean) && <TrustlinePanel wallets={wallets} />}
+      {Object.values(wallets).some(Boolean) && <TrustlinePanel wallets={wallets} release={release} />}
       <div className="columns">
         <section className="panel">
           <div className="panelTitle">

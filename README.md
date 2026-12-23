@@ -8,6 +8,17 @@ A college can have two $1 fees on the same statement. A parent should be able to
 
 Copy apps/web/.env.example to apps/web/.env.local and fill in the three public G addresses before starting or building Next.js. The configured addresses appear in the page. Open the site in the browser with Varial installed. Select Test Net and the same account in Varial and PayTag. Choose **Create USDC Trustline**, allow access and verify the single USDC Change Trust operation before signing. Refresh until Horizon confirms the trustline. Repeat for each role. **Show USDC in Varial** optionally adds the token to the wallet display.
 
+## Deploy the Gate 1 Testnet vault
+
+Run `npm run build:vault` before building the preview. The Merchant controls the vault. PayTag checks the release digest in [deployment.ts](packages/stellar/src/deployment.ts) before requesting signatures. Keep the public role addresses stable across builds.
+
+1. Select **Test Net** and the **Merchant** account in Varial. Select **Merchant** in the USDC setup panel.
+2. Choose **Upload release WASM** and check the single upload operation. This step is skipped if the exact code already exists.
+3. After confirmation choose **Deploy vault**. Review the expected contract ID and **Review vault settings**. Check the single create-contract operation and its constructor before signing. Both transactions cost test XLM only, with a ceiling of 3 XLM per transaction.
+4. Wait for **Vault configuration verified**. Record the contract ID and transaction hashes. If confirmation is interrupted, use **Refresh** on the same site to recheck the ledger. The browser retains only transaction references and expiry times.
+
+Verification compares the contract executable and all six `get_config` fields, including the Merchant, Treasury, Circle issuer and USDC contract. The immutable ceiling of five allows measurement of sizes 1–5. The live payment limit stays unset pending measurements.
+
 ## Try the statement
 
 Use Node 24.22 or newer with npm. From the repository root run
@@ -23,7 +34,7 @@ Open [localhost:3000](http://localhost:3000). The [sample register](fixtures/fee
 
 - [Vault](contracts/paytag-vault/src/lib.rs) pins the Testnet network, USDC issuer and token. The owner manages invoices. An ordinary G account can pay a group, with the original payer and treasury as the only outflow destinations.
 - [Shared money rules](packages/domain/src/money.ts) convert decimal strings to seven-place integer units. The [Stellar helpers](packages/stellar/src) handle W addresses, network checks and an operation verifier that reconstructs the exact source-account authorization tree.
-- [Web](apps/web/app) is a Next.js statement and review surface. The sample checkout is read-only. Only the trustline setup uses Varial. Five selectable examples do not establish a safe live cap.
+- [Web](apps/web/app) is a Next.js statement and review surface. The sample checkout is read-only. Trustline setup and Merchant deployment use Varial. Five selectable examples do not establish a safe live cap.
 - [Implementation notes](docs/implementation.md) cover the trust boundaries, failure modes and release checks. Private storage, scoped login and links, wallet readiness, simulation, envelope checks, submission recovery, an indexing worker and real receipts are still to build.
 
 ## Run checks

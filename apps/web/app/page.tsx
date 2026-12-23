@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseAmount } from "../../../packages/domain/src/money";
 import { encodeRoute } from "../../../packages/stellar/src/routes";
@@ -20,5 +20,7 @@ export default function Page() {
     Merchant: process.env.TESTNET_MERCHANT ?? "",
     Treasury: process.env.TESTNET_TREASURY ?? "",
   };
-  return <Statement invoices={invoices} wallets={wallets} />;
+  const path = resolve(process.cwd(), "../../target/wasm32v1-none/release/paytag_vault.wasm");
+  const release = wallets.Merchant && existsSync(path) ? readFileSync(path, "base64") : "";
+  return <Statement invoices={invoices} wallets={wallets} release={release} />;
 }

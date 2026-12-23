@@ -42,7 +42,7 @@ export async function loadAccount(address: string) {
   return { sequence: account.sequence, trust };
 }
 
-async function checkWallet(address: string, connect: boolean) {
+export async function checkWallet(address: string, connect: boolean) {
   const wallet = await import("@stellar/varial-sdk");
   if (connect) {
     const connection = await wallet.isConnected();

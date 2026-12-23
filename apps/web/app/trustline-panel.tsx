@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { VaultSetup } from "./vault-setup";
 import { RefreshCw } from "lucide-react";
 import { TESTNET } from "../../../packages/stellar/src/network";
 import { createTrustline, showToken, status } from "./trustline";
@@ -13,7 +14,7 @@ function errorMessage(error: unknown) {
   return "Could not reach Testnet or Varial. Refresh to check your account before retrying.";
 }
 
-export default function TrustlinePanel({ wallets }: { wallets: Wallets }) {
+export default function TrustlinePanel({ wallets, release }: { wallets: Wallets; release: string }) {
   const [role, setRole] = useState<keyof Wallets>("Customer");
   const [state, setState] = useState<State>();
   const [busy, setBusy] = useState(false);
@@ -91,6 +92,8 @@ export default function TrustlinePanel({ wallets }: { wallets: Wallets }) {
     </div>
     <div role="status">{message}</div>
     {state?.pending && <code>{state.pending}</code>}
+    {role === "Merchant" && ready && <VaultSetup
+      wallets={wallets} release={release} busy={busy} setBusy={setBusy} />}
     <details>
       <summary>Circle USDC issuer and contract</summary>
       <p>Testnet issuer</p><code>{TESTNET.issuer}</code>

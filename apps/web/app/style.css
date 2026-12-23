@@ -238,3 +238,6 @@ code { overflow-wrap: anywhere; user-select: all; color: #c4d4fc; }
   .trustHeader button { font-size: 13px; }
 }
 @media print { .trustline { display: none; } }
+.vaultSetup { border-top: 1px solid #293854; margin-top: 14px; padding-top: 16px; }
+.vaultSetup p { font-size: 14px; margin-top: 8px; }
+.vaultSetup code { font-size: 13px; }
