@@ -21,3 +21,21 @@ for (const path of ["/","/judge-proof"]) {
     await page.close();
   });
 }
+
+test("homepage explains checkout and links to proof, customer access and playable video", async({page,request})=>{
+  await page.goto("/");
+  await expect(page.getByRole("heading",{level:1})).toHaveText("PayTag Batch");
+  await expect(page.locator(".pitch")).toHaveText("One checkout. Multiple invoices. Automatic reconciliation on Stellar.");
+  await expect(page.locator(".overview li")).toHaveCount(3);
+  const nav=page.getByRole("navigation",{name:"Explore PayTag"});
+  await expect(nav.getByText("Live Customer Demo")).toHaveAttribute("href","/customer");
+  await expect(nav.getByText("GitHub README")).toHaveAttribute("href","https://github.com/kirushkio/paytag#readme");
+  const video=await nav.getByText("Demo Video").getAttribute("href");
+  const response=await request.get(video!,{headers:{Range:"bytes=0-31"}});
+  expect(response.status()).toBe(206);
+  expect(response.headers()["content-type"]).toContain("video/mp4");
+  expect((await response.body()).toString("ascii")).toContain("ftyp");
+  await nav.getByText("Judge Proof").click();
+  await expect(page.locator("#proof")).toBeInViewport();
+  await expect(page.locator(".proofBatch")).toHaveCount(3);
+});
