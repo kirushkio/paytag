@@ -15,5 +15,10 @@ export default function Page() {
     const route = routes[index];
     return { ref, label, units: parseAmount(amount).toString(), due, route, w: encodeRoute(vault, route) };
   });
-  return <Statement invoices={invoices} />;
+  const wallets = {
+    Customer: process.env.TESTNET_CUSTOMER ?? "",
+    Merchant: process.env.TESTNET_MERCHANT ?? "",
+    Treasury: process.env.TESTNET_TREASURY ?? "",
+  };
+  return <Statement invoices={invoices} wallets={wallets} />;
 }

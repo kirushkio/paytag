@@ -2,7 +2,11 @@
 
 A college can have two $1 fees on the same statement. A parent should be able to pay either or both, and the accounts office needs to know which invoice each transfer belongs to. PayTag gives each invoice a distinct tagged contract address and groups the selected transfers in one Soroban invocation.
 
-**Testnet development only.** The web app is a read-only, interactive example using synthetic data. No deployed vault, wallet integration, live payment, verified receipt or real student records. Never transfer funds to the example addresses.
+**Testnet development only.** The statement shows sample invoices. The USDC setup panel submits a real Testnet Change Trust transaction after Varial approval. Never transfer funds to the example addresses.
+
+## Prepare the three Testnet accounts
+
+Copy apps/web/.env.example to apps/web/.env.local and fill in the three public G addresses before starting or building Next.js. The configured addresses appear in the page. Open the site in the browser with Varial installed. Select Test Net and the same account in Varial and PayTag. Choose **Create USDC Trustline**, allow access and verify the single USDC Change Trust operation before signing. Refresh until Horizon confirms the trustline. Repeat for each role. **Show USDC in Varial** optionally adds the token to the wallet display.
 
 ## Try the statement
 
@@ -19,7 +23,7 @@ Open [localhost:3000](http://localhost:3000). The [sample register](fixtures/fee
 
 - [Vault](contracts/paytag-vault/src/lib.rs) pins the Testnet network, USDC issuer and token. The owner manages invoices. An ordinary G account can pay a group, with the original payer and treasury as the only outflow destinations.
 - [Shared money rules](packages/domain/src/money.ts) convert decimal strings to seven-place integer units. The [Stellar helpers](packages/stellar/src) handle W addresses, network checks and an operation verifier that reconstructs the exact source-account authorization tree.
-- [Web](apps/web/app) is a Next.js statement and review surface. The UI never submits or signs. Five selectable examples do not establish a safe live cap.
+- [Web](apps/web/app) is a Next.js statement and review surface. The sample checkout is read-only. Only the trustline setup uses Varial. Five selectable examples do not establish a safe live cap.
 - [Implementation notes](docs/implementation.md) cover the trust boundaries, failure modes and release checks. Private storage, scoped login and links, wallet readiness, simulation, envelope checks, submission recovery, an indexing worker and real receipts are still to build.
 
 ## Run checks

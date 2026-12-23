@@ -1,5 +1,6 @@
 "use client";
 
+import TrustlinePanel, { type Wallets } from "./trustline-panel";
 import { useRef, useState } from "react";
 import {
   ArrowRight, BookOpen, BusFront, Check, ChevronDown, CircleHelp, Copy,
@@ -65,7 +66,7 @@ function Route({ invoice }: { invoice: Invoice }) {
   </details>;
 }
 
-export default function Statement({ invoices }: { invoices: Invoice[] }) {
+export default function Statement({ invoices, wallets }: { invoices: Invoice[]; wallets: Wallets }) {
   const [selected, setSelected] = useState(() => invoices.map(item => item.ref));
   const [view, setView] = useState<"review" | "help">("review");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -101,6 +102,7 @@ export default function Statement({ invoices }: { invoices: Invoice[] }) {
         </div>
         <button className="print" onClick={() => window.print()}><Printer size={17}/>Print statement</button>
       </div>
+      {Object.values(wallets).some(Boolean) && <TrustlinePanel wallets={wallets} />}
       <div className="columns">
         <section className="panel">
           <div className="panelTitle">
@@ -150,7 +152,7 @@ export default function Statement({ invoices }: { invoices: Invoice[] }) {
             </div>
           </section>
           <div className="note"><ShieldCheck size={19}/><div><b>Testnet preview</b>
-            <p>These are sample invoices. Wallet signing and transfers are disabled.</p>
+            <p>These sample invoices are for review only. Trustline setup is a separate Testnet action.</p>
           </div></div>
         </aside>
       </div>
