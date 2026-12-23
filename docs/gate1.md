@@ -1,0 +1,34 @@
+# Gate 1 Testnet evidence
+
+- Vault `CAXGUYMOAYK6BV3KDXP2Y4J2DQ5JAXZMHBS5Z4JTTB2PPMWOCG6RGZEX`
+- Deployment `d1432acded72e653999acc5124d860c8782b0bdd89e39db9092beeea7b8e512c` succeeded at ledger 6395435.
+- Registration `9ea8a36d689e7da90ab2e7e7d2af1a6f709171153225a953e8d94316e92e5bf7` succeeded at ledger 6395497. The return value and event count were both 5.
+
+## Unsigned Testnet simulations
+
+[Three rounds](gate1-measurements.jsonl) at ledgers 6395508–6395511 passed the operation, source authorization and total checks. The first two invoices are Library and Laboratory. Additional sizes add Tuition, Examination and Transportation in order. To reproduce before payment, run the following with the public roles configured and release built.
+
+```sh
+node --env-file=apps/web/.env.local --use-env-proxy --use-system-ca scripts/measure-gate1.ts
+```
+
+| Lines | Unsigned bytes | Instructions | Write bytes | Contract event bytes | Fee bid in test XLM |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 1708 | 1592765 | 1912 | 860 | 0.0242855 |
+| 2 | 2460 | 2152364 | 2732 | 1468 | 0.0303542 |
+| 3 | 3212 | 2724528 | 3552 | 2076 | 0.0364234 |
+| 4 | 3964 | 3294922 | 4372 | 2684 | 0.0425085 |
+| 5 | 4716 | 3916940 | 5192 | 3292 | 0.0485954 |
+
+The five-line simulation used 17 of 400 footprint entries, 14 of 200 write entries and 272 of 200000 disk read bytes. Network ceilings were 400 million instructions, 132096 transaction bytes, 132096 write bytes and 16384 contract event bytes. RPC did not report actual memory use. Fees can change. These results do not demonstrate repeated live confirmation. Only the fixed two-line payment is enabled, with a maximum fee of 0.10 test XLM. The sample checkout remains separate.
+
+## Approval scope
+
+The Customer button requests one signature for one pay_batch operation. Each transfer uses 10000000 units. The simulated routes are as follows.
+
+| Fee | Route | Tagged address |
+|---|---|---|
+| Library | 14465872984186977060 | WAXGUYMOAYK6BV3KDXP2Y4J2DQ5JAXZMHBS5Z4JTTB2PPMWOCG6RHSGBDLK6YYT3EQCD2 |
+| Laboratory | 18222267106187372418 | WAXGUYMOAYK6BV3KDXP2Y4J2DQ5JAXZMHBS5Z4JTTB2PPMWOCG6RH7HCP5RSVFLHQKXFY |
+
+The preview checks the two transfer events, two allocations and one batch total both during simulation and after successful submission. A pending hash locks the button while confirmation is unresolved. Actual wallet prompt count requires observation in Varial.

@@ -34,7 +34,7 @@ Open [localhost:3000](http://localhost:3000). The [sample register](fixtures/fee
 
 - [Vault](contracts/paytag-vault/src/lib.rs) pins the Testnet network, USDC issuer and token. The owner manages invoices. An ordinary G account can pay a group, with the original payer and treasury as the only outflow destinations.
 - [Shared money rules](packages/domain/src/money.ts) convert decimal strings to seven-place integer units. The [Stellar helpers](packages/stellar/src) handle W addresses, network checks and an operation verifier that reconstructs the exact source-account authorization tree.
-- [Web](apps/web/app) is a Next.js statement and review surface. The sample checkout is read-only. Trustline setup and Merchant deployment use Varial. Five selectable examples do not establish a safe live cap.
+- [Web](apps/web/app) is a Next.js statement and review surface. The sample checkout is read-only. Trustline setup, Merchant deployment, registration and the fixed [Gate 1 payment](docs/gate1.md) use Varial. Five selectable examples do not establish a safe live cap.
 - [Implementation notes](docs/implementation.md) cover the trust boundaries, failure modes and release checks. Private storage, scoped login and links, wallet readiness, simulation, envelope checks, submission recovery, an indexing worker and real receipts are still to build.
 
 ## Run checks
