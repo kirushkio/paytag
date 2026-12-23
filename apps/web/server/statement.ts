@@ -1,0 +1,92 @@
+import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { deployment } from "../../../packages/stellar/src/deployment.ts";
+import { gateVault } from "../../../packages/stellar/src/gate-payment.ts";
+import { invoices, due } from "../../../packages/stellar/src/registration.ts";
+import { encodeRoute } from "../../../packages/stellar/src/routes.ts";
+import type { Fee, StatementData } from "../../../packages/stellar/src/checkout.ts";
+import type { Database } from "./database.ts";
+import { original, reconcile } from "./ledger.ts";
+
+export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+export const nonce = () => randomBytes(32).toString("hex");
+
+export function context() {
+  const payer = process.env.TESTNET_CUSTOMER!;
+  const plan = deployment(process.env.TESTNET_MERCHANT!, process.env.TESTNET_TREASURY!,
+    readFileSync(resolve("../../target/wasm32v1-none/release/paytag_vault.wasm")));
+  if (plan.vault.contractId() !== gateVault || !payer) throw new Error("Wrong deployment");
+  return {payer, scope: gateVault + "/" + payer, plan};
+}
+
+export async function seed(db: Database, {scope, plan}: ReturnType<typeof context>) {
+  const refs = ["INV-103","INV-104","INV-101","INV-102","INV-105"];
+  await db.atomic(async query => {
+    for (const [i, item] of invoices(plan).entries()) {
+      await query(`insert into paytag.invoice(scope,route,ref,label,units,due)
+        values ($1,$2,$3,$4,$5,$6) on conflict(scope,route) do nothing`,
+        [scope,String(item.id),refs[i]!,item.name,String(item.units),due]);
+    }
+  });
+}
+
+export async function list(db: Database, scope: string): Promise<Fee[]> {
+  const rows = await db.query<Fee>(`select i.route,i.ref,i.label,i.units::text,i.due,a.hash,
+      a.transfer_event as transfer,a.allocation_event as allocation,r.ledger,r.paid_at as paid,r.batch_event as batch
+    from paytag.invoice i left join paytag.allocation a using(scope,route)
+    left join paytag.receipt r on r.scope=a.scope and r.hash=a.hash
+    where i.scope=$1 order by i.ref`, [scope]);
+  return rows.map(row => ({...row, w: encodeRoute(gateVault, row.route)}));
+}
+
+type Proof = Exclude<Awaited<ReturnType<typeof reconcile>>, string>;
+export async function post(db: Database, scope: string, proof: Proof) {
+  await db.atomic(async query => {
+    const inserted = await query(`insert into paytag.receipt(scope,hash,intent,ledger,paid_at,batch_event,total)
+      values($1,$2,$3,$4,$5,$6,$7) on conflict(scope,hash) do nothing returning hash`,
+      [scope,proof.hash,proof.intent,String(proof.ledger),proof.paidAt,proof.batch,proof.total]);
+    if (inserted.length) {
+      for (const pair of proof.pairs) {
+        const credit = await query(`insert into paytag.allocation(scope,route,hash,transfer_event,allocation_event,units)
+          select scope,route,$3,$4,$5,units from paytag.invoice where scope=$1 and route=$2 and units=$6 returning route`,
+          [scope,pair.route,proof.hash,pair.transferEvent,pair.allocationEvent,pair.units]);
+        if (!credit.length) throw new Error("Invoice mismatch");
+      }
+    }
+    await query("delete from paytag.attempt where scope=$1 and hash=$2", [scope,proof.hash]);
+  });
+}
+
+export async function statement(db: Database, ctx: ReturnType<typeof context>, recover?: string): Promise<StatementData> {
+  const {scope,payer} = ctx;
+  let fees = await list(db, scope);
+  if (!fees.length) {
+    await seed(db, ctx);
+    fees = await list(db, scope);
+  }
+  const [attempt] = await db.query<{hash:string; expiry:string}>(
+    "select hash,until_epoch::text as expiry from paytag.attempt where scope=$1", [scope]);
+  let pending: string | undefined = attempt?.hash;
+  let message: string | undefined;
+  const targets = new Set([original, pending, recover]);
+  for (const hash of targets) {
+    if (!hash || fees.some(f => f.hash === hash)) continue;
+    const result = await reconcile(hash, payer, fees, hash === pending ? Number(attempt?.expiry) : undefined);
+    if (typeof result === "string") {
+      if (hash === original) throw new Error("Gate 1 history unavailable");
+      if (result === "pending") {
+        message = "Waiting for Stellar confirmation. Refresh to check again.";
+      } else {
+        await db.query("delete from paytag.attempt where scope=$1 and hash=$2", [scope,hash]);
+        if (hash === pending) pending = undefined;
+        message = "The transaction failed or expired. No receipt issued.";
+      }
+    } else {
+      await post(db, scope, result);
+      if (hash === pending) pending = undefined;
+      fees = await list(db, scope);
+    }
+  }
+  return {fees,pending,local: !process.env.DATABASE_URL,message};
+}

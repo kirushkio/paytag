@@ -11,3 +11,4 @@ playwright-report/
 test-results/
 .stellar/
 next-env.d.ts
+.paytag/
