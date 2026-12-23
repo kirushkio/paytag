@@ -107,5 +107,16 @@ test("recording rows require five verified registrations and preserve prior rece
     assert.deepEqual(full.slice(0,10),rows);
     assert.deepEqual(full.slice(10).map(r=>r.ref),["REC-201","REC-202","REC-203","REC-204","REC-205"]);
     assert.ok(full.slice(10).every(r=>!r.hash && +new Date(r.due)===Date.parse(fresh[0]!.deadline)));
+    const retake=invoices(ctx.plan,3);
+    const third=retake.map(d=>event(gateVault,[sc.scvSymbol("registered"),sc.scvU32(1),sc.scvU64(d.id)],
+      map({terms:d.terms,version:sc.scvU32(1)})));
+    assert.equal(retake.reduce((s,d)=>s+d.units,0n),40000000n);
+    await assert.rejects(register([...third.slice(0,4),second[4]!]));
+    await register(third);
+    await assert.rejects(register(third));
+    const final=await list(db,ctx.scope);
+    assert.equal(new Set(final.map(r=>r.route)).size,20);
+    assert.deepEqual(final.slice(0,15),full);
+    assert.deepEqual(final.slice(15).map(r=>r.ref),["REC-301","REC-302","REC-303","REC-304","REC-305"]);
   } finally {await db.close();}
 });

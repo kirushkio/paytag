@@ -161,7 +161,7 @@ async function audit(q:Query,ctx:Context) {
   assert.equal(balance,held);
   const catalog=await q<{route:string}>("select route from paytag.invoice where scope=$1",[ctx.scope]);
   const recording=sets.slice(1).flatMap(set=>invoices(ctx.plan,set));
-  assert.ok([5,10,15].includes(catalog.length));
+  assert.ok(sets.some(set=>catalog.length === (set+1)*5));
   const expected = sets.slice(0,catalog.length/5).flatMap(set=>invoices(ctx.plan,set));
   assert.deepEqual(new Set(catalog.map(f=>f.route)),new Set(expected.map(f=>String(f.id))));
   await Promise.all([...invoices(ctx.plan),...recording].map(async item=>{

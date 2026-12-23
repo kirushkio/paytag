@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { formatAmount, totalPayment } from "../../../packages/domain/src/money";
 
-import {icons, Route, Waves, Usdc} from "./invoice-ui";
+import {icons, dueDate, Route, Waves, Usdc} from "./invoice-ui";
 
 export default function Statement({wallets, release}: {wallets: Wallets; release: string}) {
   const [selected, setSelected] = useState<string[]>([]);
@@ -28,11 +28,12 @@ export default function Statement({wallets, release}: {wallets: Wallets; release
   const all = count === Math.min(liveLimit, invoices.length);
   const total = formatAmount(count ? totalPayment(chosen.map(item => BigInt(item.units))) : 0n);
   const due = formatAmount(invoices.length ? totalPayment(invoices.map(item => BigInt(item.units))) : 0n);
-  const date = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+  const [role, setRole] = useState<keyof Wallets>("Customer");
 
   function open(next: typeof view) {
     setView(next);
     dialog.current?.showModal();
+    dialog.current?.scrollTo(0,0);
   }
   function toggle(ref: string) {
     setSelected(prev => prev.includes(ref) ? prev.filter(id => id !== ref) : [...prev, ref]);
@@ -46,18 +47,22 @@ export default function Statement({wallets, release}: {wallets: Wallets; release
         <button className="help" aria-label="Help" onClick={() => open("help")}><CircleHelp size={19}/> <span>Help</span></button>
       </div>
     </div></header>
-    <main className="wrap">
+    <main className="wrap liveApp">
       <div className="intro">
         <div>
           <div className="college"><Landmark size={18}/>Northbridge College</div>
-          <h1>Fee statement</h1>
-          <p>{live ? "Select up to five open invoices for one Testnet payment." : "Select Merchant to register Recording 02. Switch to Customer and unlock after registration."}</p>
+          <h1>{role === "Merchant" ? "Merchant invoices" : role === "Treasury" ? "Treasury overview" : "Fee statement"}</h1>
+          <p>{live ? (invoices.length ? "Select up to five open invoices for one Testnet payment." : "No open invoices · 0.00 USDC outstanding") :
+            role === "Customer" ? "Choose Merchant to register invoices or unlock your Customer statement below." :
+            role === "Merchant" ? "Review the routes before you register. Switch to Customer after registration." :
+            "Read-only vault totals and invoice status from Stellar Testnet."}</p>
         </div>
-        <button className="print" onClick={() => window.print()}><Printer size={17}/>Print statement</button>
+        {live && <button className="print" onClick={() => window.print()}><Printer size={17}/>Print statement</button>}
       </div>
-      {wallets.Customer && release && <Access session={session}/>}
-      {!live && Object.values(wallets).some(Boolean) && <TrustlinePanel wallets={wallets} release={release} />}
-      {live && <div className="columns">
+      {!live && Object.values(wallets).some(Boolean) && <TrustlinePanel wallets={wallets} release={release}
+        role={role} setRole={setRole} sessionBusy={session.busy}/>}
+      {role === "Customer" && wallets.Customer && release && <Access session={session}/>}
+      {live && invoices.length > 0 && <div className="columns">
         <section className="panel">
           <div className="panelTitle">
             <h2>Open invoices <span>{invoices.length}</span></h2>
@@ -72,7 +77,7 @@ export default function Statement({wallets, release}: {wallets: Wallets; release
           {invoices.map((item, i) => {
             const Icon = icons[i % icons.length];
             const checked = selected.includes(item.ref);
-            const deadline = date.format(new Date(item.due));
+            const deadline = dueDate(item.due);
             return <label key={item.ref} className="row fee">
               <span className="titleCell">
                 <input type="checkbox" checked={checked} disabled={(session.blocked || (!checked && count >= liveLimit))} onChange={() => toggle(item.ref)} />
@@ -84,7 +89,6 @@ export default function Statement({wallets, release}: {wallets: Wallets; release
               <strong>{formatAmount(BigInt(item.units))}</strong>
             </label>;
           })}
-          {!invoices.length && <p className="panelTitle">All invoices have been paid.</p>}
           <div className="balance">Total outstanding <strong>{due} USDC</strong></div>
         </section>
         <aside>
@@ -127,7 +131,7 @@ export default function Statement({wallets, release}: {wallets: Wallets; release
         <h3>Can I send funds?</h3>
         <p>Unlock the private statement for Testnet payments. Varial will show the network fee in XLM.</p>
       </div> : live && <>
-        <p>Verify each route before approving one Testnet payment. Maximum fee 0.10 test XLM.</p>
+        <p>One pay_batch transaction · One Varial payment approval. Expand a row to check its W address. Maximum fee 0.10 test XLM.</p>
         {chosen.map(item => <Route key={item.ref} invoice={item}/>)}
         <div className="reviewTotal">Selected total <strong>{total} USDC</strong></div>
           <p role="status">{session.notice}</p>

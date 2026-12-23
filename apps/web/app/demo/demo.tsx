@@ -4,7 +4,7 @@ import {useEffect, useRef, useState} from "react";
 import {ArrowRight, Check, CheckCircle2, ChevronDown, CircleHelp, Landmark, Layers, RotateCcw, X} from "lucide-react";
 import {formatAmount, totalPayment} from "../../../../packages/domain/src/money";
 import {Brand} from "../brand";
-import {icons, type Invoice, Route, Usdc, Waves} from "../invoice-ui";
+import {icons, dueDate, InvoiceBoard, type Invoice, Route, Usdc, Waves} from "../invoice-ui";
 import "./demo.css";
 
 type Receipt = {id: string; lines: Invoice[]};
@@ -115,11 +115,8 @@ export default function Demo({invoices,vault}: {invoices: Invoice[]; vault:strin
       {(merchant || stage==="registered") ? <div className="columns">
         <section className="panel demoList" key={stage}>
           <h2>{merchant ? "Merchant invoices" : "Registered invoices"} <span>5</span></h2>
-          <p>{merchant ? "Each invoice gets a unique W route when registered." : "Expand any invoice to inspect its W route."}</p>
-          {invoices.map(row=>merchant ?
-            <div key={row.ref} className="draftLine"><span>{row.label}<small>{row.ref}</small></span>
-              <strong>{formatAmount(BigInt(row.units))} USDC</strong></div> :
-            <Route invoice={row} key={row.w} copyable={false}/>)}
+          <p>One W-address route per invoice. Expand a route to see the full address.</p>
+          <InvoiceBoard rows={invoices.map(row=>({...row,status:merchant ? "Draft" : "Open"}))}/>
           <div className="reviewTotal">Invoice total <strong>{sum(invoices)} USDC</strong></div>
         </section>
         <aside className="panel demoList">
@@ -163,7 +160,8 @@ export default function Demo({invoices,vault}: {invoices: Invoice[]; vault:strin
                     <span className="box">{checked && <Check size={14}/>}</span>
                   </>}
                   <span className={`icon shade${i}`}><Icon size={21}/></span>
-                  <span>{row.label}<small>{row.ref}{done && <b className="done"> · Paid</b>}</small></span>
+                  <span>{row.label}<small>{row.ref}{done && <b className="done"> · Paid</b>}</small>
+                    {customer && !done && <small>Due {dueDate(row.due)}</small>}</span>
                 </label>
                 <details>
                   <summary aria-label={row.label+" W route"}>W…{row.w.slice(-7)} <ChevronDown size={15}/></summary>
@@ -217,7 +215,7 @@ export default function Demo({invoices,vault}: {invoices: Invoice[]; vault:strin
       <p><b>{mode}</b></p>
       {view==="help" && <p>Select invoices and expand their W routes. Review the total and approve once in simulated Varial. Never send funds to these sample addresses.</p>}
       {view==="review" && <>
-        <p>Expand an invoice to check its W route. Continue to simulated Varial for one approval.</p>
+        <p>One pay_batch transaction · One simulated Varial approval. Expand a row to check the full W address.</p>
         {chosen.map(row=><Route key={row.w} invoice={row} copyable={false}/>)}
         <div className="reviewTotal">Selected total <strong>{sum(chosen)} USDC</strong></div>
         <button className="primary" onClick={()=>show("wallet")}>Pay Demo</button>

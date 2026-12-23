@@ -14,10 +14,13 @@ function errorMessage(error: unknown) {
   return "Could not reach Testnet or Varial. Refresh to check your account before retrying.";
 }
 
-export default function TrustlinePanel({ wallets, release }: { wallets: Wallets; release: string }) {
-  const [role, setRole] = useState<keyof Wallets>("Customer");
+export default function TrustlinePanel({ wallets, release, role, setRole, sessionBusy }: {
+  wallets: Wallets; release: string; role: keyof Wallets;
+  setRole: (role:keyof Wallets)=>void; sessionBusy:boolean;
+}) {
   const [state, setState] = useState<State>();
-  const [busy, setBusy] = useState(false);
+  const [working, setBusy] = useState(false);
+  const busy = working || sessionBusy;
   const [message, setMessage] = useState("");
   const [refresh, setRefresh] = useState(0);
   const address = wallets[role];
@@ -85,14 +88,14 @@ export default function TrustlinePanel({ wallets, release }: { wallets: Wallets;
           state.trust ? "Trustline exists. Issuer authorization required." :
           "Change Trust · Max fee 0.00001 XLM · 0.5 XLM reserve"}</p>}
       </div>
-      <button className="primary" onClick={submit}
+      <button className={ready ? "link" : "primary"} onClick={submit}
         disabled={busy || !state || !!state.pending || (!!state.trust && !ready)}>
         {state?.trust ? "Show USDC in Varial" : "Create USDC Trustline"}
       </button>
     </div>
     <div role="status">{message}</div>
     {state?.pending && <code>{state.pending}</code>}
-    {role === "Merchant" && ready && <VaultSetup
+    {role !== "Customer" && ready && <VaultSetup key={role} merchant={role === "Merchant"}
       wallets={wallets} release={release} busy={busy} setBusy={setBusy} />}
     <details>
       <summary>Circle USDC issuer and contract</summary>

@@ -41,10 +41,32 @@ export function Route({ invoice, copyable = true }: { invoice: Invoice; copyable
   }
   return <details>
     <summary>
-      <span>{invoice.label}<small>{invoice.ref}</small></span>
+      <span>{invoice.label}<small>{invoice.ref} · {shortRoute(invoice.w)}</small></span>
       <strong>{formatAmount(BigInt(invoice.units))}</strong><ChevronDown size={17}/>
     </summary>
     <p>Route {invoice.route}</p><code>{invoice.w}</code>
     {copyable && <button className="link" onClick={copy}><Copy size={15}/><span aria-live="polite">{status}</span></button>}
   </details>;
+}
+
+const dates = new Intl.DateTimeFormat("en-US", {dateStyle:"medium",timeZone:"UTC"});
+export const dueDate = (iso:string) => dates.format(new Date(iso));
+const shortRoute = (w:string) => w.slice(0,5)+"…"+w.slice(-9);
+
+export function InvoiceBoard({rows}: {rows:(Invoice & {status:string})[]}) {
+  return <div className="invoiceBoard" role="list" aria-label="Invoice board">
+    <div className="boardLine boardHead" aria-hidden="true">
+      <span>Invoice</span><span>Due date</span><span>W-address route</span><span>Status</span><span>USDC</span>
+    </div>
+    {rows.map(row=><div key={row.ref} role="listitem" className="boardLine">
+      <span>{row.label}<small>{row.ref}</small></span>
+      <time dateTime={row.due}>{dueDate(row.due)}</time>
+      <details>
+        <summary aria-label={row.label+" W route"}>{shortRoute(row.w)} <ChevronDown size={14}/></summary>
+        <div>Route {row.route}<code>{row.w}</code></div>
+      </details>
+      <span className="invoiceState" data-state={row.status}>{row.status}</span>
+      <strong>{formatAmount(BigInt(row.units))}</strong>
+    </div>)}
+  </div>;
 }

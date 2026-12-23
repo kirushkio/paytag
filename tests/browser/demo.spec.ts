@@ -10,8 +10,13 @@ for (const width of [320,1280]) {
     await page.goto("/");
     await page.getByRole("link",{name:/Try Demo/}).click();
     await expect(page.getByText("Demo mode — simulated wallet.",{exact:true}).first()).toBeVisible();
-    await expect(page.locator(".draftLine")).toHaveCount(5);
+    await expect(page.locator(".invoiceBoard [data-state=Draft]")).toHaveCount(5);
+    await expect(page.locator(".invoiceBoard time")).toHaveText(Array(5).fill("Apr 15, 2027"));
+    await page.getByLabel("Laboratory W route").click();
+    await expect(page.locator(".invoiceBoard details[open] code")).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.getByText("Register 5 invoices").click();
+    await expect(page.locator(".invoiceBoard [data-state=Open]")).toHaveCount(5);
     await expect(page.getByText(/5 invoices registered/)).toBeVisible();
     expect(new Set(await page.locator(".demoList details code").allTextContents()).size).toBe(5);
     await page.getByText("Unlock demo statement").click();
@@ -22,6 +27,8 @@ for (const width of [320,1280]) {
     await page.getByRole("button",{name:"Review selection"}).click();
     const dialog=page.getByRole("dialog");
     await expect(dialog).toContainText("4.00 USDC");
+    await expect(dialog).toContainText("One pay_batch transaction");
+    await expect(dialog.locator("summary small")).toHaveCount(5);
     await dialog.getByText("Pay Demo",{exact:true}).click();
     await expect(dialog).toContainText("Simulated Varial");
     await dialog.getByText("Approve once").click();
@@ -42,7 +49,7 @@ for (const width of [320,1280]) {
     await expect(page.locator(".demoRow")).toHaveCount(5);
     await expect(page.locator(".demoReceipt")).toHaveCount(1);
     await page.getByText("Try again").click();
-    await expect(page.locator(".draftLine")).toHaveCount(5);
+    await expect(page.locator(".invoiceBoard [data-state=Draft]")).toHaveCount(5);
     await expect(receipt).toHaveCount(0);
     expect(network).toEqual([]);
   });

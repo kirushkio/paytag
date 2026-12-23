@@ -18,15 +18,15 @@ export const recording02Fees = [
   ["Laboratory", 50], ["Transportation", 25],
 ] as const;
 export const recording02Due = "2027-04-15T12:00:00Z";
-export const sets = [0,1,2] as const;
+export const sets = [0,1,2,3] as const;
 export type InvoiceSet = typeof sets[number];
 
 export function invoices(plan: Plan, recording: InvoiceSet = 0) {
-  const namespace = ["Gate1/", "Recording01/", "Recording02/"][recording];
-  const deadline = recording === 2 ? recording02Due : due;
+  const namespace = ["Gate1/", "Recording01/", "Recording02/", "Recording03/"][recording];
+  const deadline = recording >= 2 ? recording02Due : due;
   const digest = (name: string) => hash(new TextEncoder().encode(namespace + plan.vault.contractId() + "/" + name));
   const group = sc.scvBytes(digest("group"));
-  const items = recording === 2 ? recording02Fees : recording === 1 ? recordingFees : fees;
+  const items = recording >= 2 ? recording02Fees : recording === 1 ? recordingFees : fees;
   return items.map(([name, cents]) => {
     const id = new DataView(Uint8Array.from(digest(name)).buffer).getBigUint64(0);
     const units = BigInt(cents) * 100000n;
@@ -40,32 +40,47 @@ export function invoices(plan: Plan, recording: InvoiceSet = 0) {
   });
 }
 
-export async function nextStage(server: rpc.Server, plan: Plan, recording: InvoiceSet = 0) {
-  const stage = await inspectVault(server, plan);
-  if (stage !== "verified") return stage;
-  if (recording) {
-    const previous = sets.slice(0,recording).flatMap(set=>invoices(plan,set));
-    await Promise.all(previous.map(async ({id, terms, units}) => {
-      const value = await read(server, plan, plan.vault.call("get_invoice", sc.scvU64(id)));
-      const state = scValToNative(value);
-      if (!state || state.gross !== units || state.cancelled || value.type !== "scvMap" ||
-          !value.value?.some(e => e.key.equals(sc.scvSymbol("terms")) && e.val.equals(terms))) {
-        throw new Error("Verify all previous paid invoices before recording.");
-      }
-    }));
+type Draft = ReturnType<typeof invoices>[number];
+export function invoiceStatus(item: Draft, value: xdr.ScVal, now: number) {
+  if (value.type === "scvVoid") return "Draft";
+  if (value.type !== "scvMap" || !value.value?.some(entry =>
+      entry.key.equals(sc.scvSymbol("terms")) && entry.val.equals(item.terms))) {
+    throw new Error("Invoice terms mismatch. Registration blocked.");
   }
-  const present = await Promise.all(invoices(plan, recording).map(async ({id, terms}) => {
-    const value = await read(server, plan, plan.vault.call("get_invoice", sc.scvU64(id)));
-    if (value.type === "scvVoid") return false;
-    if (value.type !== "scvMap" || !value.value?.some(entry =>
-      entry.key.equals(sc.scvSymbol("terms")) && entry.val.equals(terms))) {
-      throw new Error("Invoice terms mismatch. Registration blocked.");
-    }
-    return true;
+  const state = scValToNative(value);
+  if (state.cancelled) return "Cancelled";
+  if (state.gross === item.units) return state.refunded > 0n ? "Refund issued" : "Paid";
+  if (state.gross !== 0n || state.refunded !== 0n || state.version !== 1 || state.cancelled !== false) {
+    throw new Error("Unexpected invoice state. Refresh to check the ledger.");
+  }
+  return now >= Date.parse(item.deadline) ? "Expired" : "Open";
+}
+
+export async function readInvoiceSet(server: rpc.Server, plan: Plan, recording: InvoiceSet) {
+  const now = Date.now();
+  const rows = await Promise.all(invoices(plan, recording).map(async item => {
+    const value = await read(server, plan, plan.vault.call("get_invoice", sc.scvU64(item.id)));
+    return {...item, status: invoiceStatus(item, value, now)};
   }));
-  if (present.every(Boolean)) return "verified" as const;
-  if (present.some(Boolean)) throw new Error("Partial registration detected. Check the ledger.");
-  return "register" as const;
+  const drafts = rows.filter(row=>row.status === "Draft").length;
+  if (drafts && drafts !== rows.length) throw new Error("Partial registration detected. Check the ledger.");
+  const paid = rows.filter(row=>row.status === "Paid" || row.status === "Refund issued");
+  const collected = paid.reduce((sum,row)=>sum+row.units,0n);
+  return {stage: drafts ? "register" as const : "verified" as const, rows, collected,
+    settled: paid.length === rows.length};
+}
+
+export async function inspectInvoices(server: rpc.Server, plan: Plan, recording: InvoiceSet = 0) {
+  const stage = await inspectVault(server, plan);
+  if (stage !== "verified") return {stage, rows: [], collected: 0n, settled:false};
+  const previous = await Promise.all(sets.slice(0,recording).map(set=>readInvoiceSet(server,plan,set)));
+  if (!previous.every(set=>set.settled)) throw new Error("Verify all previous paid invoices before recording.");
+  const current = await readInvoiceSet(server,plan,recording);
+  return {...current, collected:previous.reduce((sum,set)=>sum+set.collected,current.collected)};
+}
+
+export async function nextStage(server: rpc.Server, plan: Plan, recording: InvoiceSet = 0) {
+  return (await inspectInvoices(server, plan, recording)).stage;
 }
 
 export async function prepareRegistration(server: rpc.Server, plan: Plan, recording: InvoiceSet = 0) {

@@ -3,7 +3,7 @@
 **[Open PayTag Batch](https://paytag-su4r.onrender.com/)**
 
 - **Try Demo** walks through Merchant registration, Customer checkout, PayTag reconciliation and Treasury holdings. The five invoices total 4.00 USDC. This simulation needs no wallet and resets locally.
-- **Live Wallet App** uses Varial on Stellar Testnet. Follow the [Recording 02 guide](docs/demo.md) for the separate Merchant and Customer approvals. Live invoices appear only after registration is verified. Never share wallet credentials.
+- **Live Wallet App** uses Varial on Stellar Testnet. The Merchant board shows drafts and verified invoice status. Customer checkout only lists registered, unpaid invoices. Recording 02 settled on ledger 6403025. See the [recording guide](docs/demo.md) for the receipt and optional Recording 03 retake. Never share wallet credentials.
 
 Render Free may take a minute to wake up.
 

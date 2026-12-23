@@ -44,6 +44,7 @@ export function usePrivateStatement(address: string, reset: () => void) {
     setNotice("");
     const active = generation.current;
     let submitted = false;
+    if (action === "refresh") hash = data?.pending ?? "";
     try {
       if (action === "lock") {
         clear();
@@ -139,10 +140,18 @@ export function Access({session}: {session: ReturnType<typeof usePrivateStatemen
 export function Receipts({fees}: {fees: Fee[]}) {
   const paid = fees.filter(f => f.hash);
   if (!paid.length) return null;
+  const hashes = Array.from(new Set([...paid].sort((a,b)=>(b.ledger ?? 0)-(a.ledger ?? 0)).map(f=>f.hash!)));
+  const gross = paid.reduce((sum,f)=>sum+BigInt(f.units),0n);
+  const held = paid.reduce((sum,f)=>sum-BigInt(f.refunded ?? 0)-BigInt(f.withdrawn ?? 0),gross);
   return <section className="panel receipts">
     <div className="panelTitle"><h2>Paid invoices <span>{paid.length}</span></h2>
       <button className="link" onClick={()=>window.print()}>Print receipts</button></div>
-    {Array.from(new Set([...paid].sort((a,b)=>(b.ledger ?? 0)-(a.ledger ?? 0)).map(f => f.hash!))).map(hash => {
+    <div className="vaultFigures">
+      <div>Batch receipts<strong>{hashes.length}</strong></div>
+      <div>Collected<strong>{formatAmount(gross)} USDC</strong></div>
+      <div>Held allocations<strong>{formatAmount(held)} USDC</strong></div>
+    </div>
+    {hashes.map(hash => {
       const group = paid.filter(f => f.hash === hash);
       const first = group[0];
       const total = formatAmount(group.reduce((sum,f) => sum+BigInt(f.units),0n));
@@ -150,9 +159,9 @@ export function Receipts({fees}: {fees: Fee[]}) {
         <summary><span>{group.map(f=>f.label).join(" + ")}<small>Verified · Ledger {first.ledger}</small></span>
           <strong>{total} USDC</strong></summary>
         <p>{new Date(first.paid!).toUTCString()} · Batch {first.batch}</p>
-        <a href={"https://horizon-testnet.stellar.org/transactions/"+hash} target="_blank" rel="noreferrer"><code>{hash}</code></a>
+        <p>Transaction hash</p><a href={"https://horizon-testnet.stellar.org/transactions/"+hash} target="_blank" rel="noreferrer"><code>{hash}</code></a>
         {group.map(f => <div key={f.ref} className="receiptLine">
-          <b>{f.ref} · {f.label} · {formatAmount(BigInt(f.units))} USDC</b>
+          <span className="invoiceState" data-state="Paid">Paid</span> <b>{f.ref} · {f.label} · {formatAmount(BigInt(f.units))} USDC</b>
           <p>Refunded {formatAmount(BigInt(f.refunded ?? 0))} · Withdrawn {formatAmount(BigInt(f.withdrawn ?? 0))} · Held {formatAmount(BigInt(f.units)-BigInt(f.refunded ?? 0)-BigInt(f.withdrawn ?? 0))} USDC</p>
           <code>Route {f.route}</code><code>Transfer {f.transfer}</code><code>Allocation {f.allocation}</code>
         </div>)}

@@ -44,8 +44,7 @@
 .demoList p, .results p { margin-top: 10px; font-size: 14px; }
 .demoList code { margin: 12px 0; user-select: text; }
 .demoList .primary, .summary > .primary { margin-top: 20px; }
-.draftLine, .results { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.draftLine { min-height: 64px; border-bottom: 1px solid var(--border); }
+.results { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .results { margin-bottom: 16px; }
 .results .primary { max-width: 240px; }
 @media(max-width:800px) {
@@ -54,6 +53,5 @@
   .demoList, .results { padding: 16px; }
   .results { flex-direction: column; align-items: stretch; }
   .results .primary { max-width: none; }
-  .draftLine strong { font-size: 14px; }
   .demo .intro h1 { font-size: 27px; }
 }

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
+import { rpc, nativeToScVal, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 import { checkAuthorization, deployment, inspectVault } from "../packages/stellar/src/deployment.ts";
 import { TESTNET } from "../packages/stellar/src/network.ts";
-import { invoices } from "../packages/stellar/src/registration.ts";
+import { invoiceStatus, invoices } from "../packages/stellar/src/registration.ts";
 
 const file = "target/wasm32v1-none/release/paytag_vault.wasm";
 const skip = !existsSync(file) && "Build the release WASM to run deployment checks";
@@ -103,4 +103,24 @@ test("Gate 1 uses five stable routes and two distinct full-dollar invoices", {sk
     assert.equal(draft.partial, false);
     assert.deepEqual(draft.group, scValToNative(rows[0]!.terms).group);
   }
+});
+
+test("Recording 02 board checks the exact terms and distinguishes registration from payment", {skip}, () => {
+  const plan = deployment(merchant,treasury,readFileSync(file));
+  const [item, other] = invoices(plan,2);
+  assert.ok(item && other);
+  const sc = xdr.ScVal;
+  const now = Date.parse(item.deadline)-10000;
+  const state = (gross:bigint, refunded=0n, cancelled=false) => sc.scvMap(Object.entries({
+    cancelled:sc.scvBool(cancelled), gross:nativeToScVal(gross,{type:"i128"}),
+    refunded:nativeToScVal(refunded,{type:"i128"}), terms:item.terms, version:sc.scvU32(gross ? 2 : 1)
+  }).map(([k,val])=>new xdr.ScMapEntry({key:sc.scvSymbol(k),val})));
+  assert.equal(invoiceStatus(item,sc.scvVoid(),now),"Draft");
+  assert.equal(invoiceStatus(item,state(0n),now),"Open");
+  assert.equal(invoiceStatus(item,state(0n),now+10000),"Expired");
+  assert.equal(invoiceStatus(item,state(0n,0n,true),now),"Cancelled");
+  assert.equal(invoiceStatus(item,state(item.units),now),"Paid");
+  assert.equal(invoiceStatus(item,state(item.units,10n),now),"Refund issued");
+  assert.throws(()=>invoiceStatus(item,state(10n),now),/Unexpected/);
+  assert.throws(()=>invoiceStatus(other,state(0n),now),/mismatch/);
 });
