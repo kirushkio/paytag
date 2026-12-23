@@ -43,6 +43,13 @@ export async function list(db: Database, scope: string): Promise<Fee[]> {
 
 type Proof = Exclude<Awaited<ReturnType<typeof reconcile>>, string>;
 export async function post(db: Database, scope: string, proof: Proof) {
+  // Reject truncated or duplicated evidence before it can close a pending attempt.
+  const events = [proof.batch, ...proof.pairs.flatMap(p => [p.transferEvent, p.allocationEvent])];
+  if (!proof.pairs.length || events.some(id => !id) || new Set(events).size !== events.length ||
+      new Set(proof.pairs.map(p => p.route)).size !== proof.pairs.length ||
+      proof.pairs.reduce((sum,p) => sum + BigInt(p.units), 0n) !== BigInt(proof.total)) {
+    throw new Error("Incomplete batch evidence");
+  }
   await db.atomic(async query => {
     const inserted = await query(`insert into paytag.receipt(scope,hash,intent,ledger,paid_at,batch_event,total)
       values($1,$2,$3,$4,$5,$6,$7) on conflict(scope,hash) do nothing returning hash`,
@@ -55,6 +62,16 @@ export async function post(db: Database, scope: string, proof: Proof) {
         if (!credit.length) throw new Error("Invoice mismatch");
       }
     }
+    // A duplicate hash is safe only when every stored field agrees.
+    const stored = await query<{route:string; units:string; transfer:string; allocation:string}>(`
+      select a.route,a.units::text,a.transfer_event as transfer,a.allocation_event as allocation
+      from paytag.receipt r join paytag.allocation a using(scope,hash)
+      where r.scope=$1 and r.hash=$2 and r.intent=$3 and r.ledger=$4 and r.paid_at=$5
+        and r.batch_event=$6 and r.total=$7`,
+      [scope,proof.hash,proof.intent,String(proof.ledger),proof.paidAt,proof.batch,proof.total]);
+    if (stored.length !== proof.pairs.length || !proof.pairs.every(p => stored.some(row =>
+      row.route === p.route && row.units === p.units && row.transfer === p.transferEvent &&
+      row.allocation === p.allocationEvent))) throw new Error("Conflicting receipt evidence");
     await query("delete from paytag.attempt where scope=$1 and hash=$2", [scope,proof.hash]);
   });
 }
