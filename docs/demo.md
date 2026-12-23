@@ -1,14 +1,32 @@
 # Two-minute Testnet demo
 
-Use the original funded Customer in Varial on Test Net. Never share the wallet screen during unlock. No new payment is needed.
+[Open PayTag on Stellar Testnet](https://paytag-su4r.onrender.com/). Render Free may sleep. Open the site a minute or two before judging or recording and wait for the statement to load.
 
-| Time | Show | Say |
-|---|---|---|
-| 0:00 | Public statement and five samples | “These five college fees total 9.50 USDC. Two are exactly one dollar each. Amount alone cannot tell them apart.” |
-| 0:20 | Deselect all, select Library and Laboratory, review and expand both | “Each fee gets its own tagged address. Both payments can travel in one transaction.” |
-| 0:40 | Close review. Choose Unlock with Varial and verify the origin and view-only message | “This signature opens the private statement. It does not transfer funds.” |
-| 1:00 | Paid invoices, ledger 6395564 and the Horizon link | “One payment signature settled 2.00 USDC. Two distinct transfer IDs match two allocation IDs and one batch receipt.” |
-| 1:25 | Refresh and show the unchanged receipt, then the 7.50 outstanding | “Replaying the same evidence cannot credit the invoices twice. The vault holds the amount still available after withdrawals and refunds.” |
-| 1:45 | Print receipts, cancel print, lock statement | “The customer can keep a receipt. If evidence is missing, checkout pauses until the ledger reconciles.” |
+- Hosted startup verified by the operator with `[PAYTAG_VAULT_OK]` and `[PAYTAG_DB_OK] PostgreSQL TLS and schema ready.`
+- Vault `CAXGUYMOAYK6BV3KDXP2Y4J2DQ5JAXZMHBS5Z4JTTB2PPMWOCG6RGZEX`
+- Gate 1 · Ledger 6395564 · [9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d](https://horizon-testnet.stellar.org/transactions/9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d)
 
-For a wallet-free rehearsal use the public sample selection and [recorded evidence](gate1.md). Do not present sample routes as live routes. If the private statement has changed, use the current verified amounts. Do not click a live Pay button during the rehearsal.
+Record the existing statement. It shows two real equal-value payments and three different amounts without issuing duplicate invoices. Rehearse through the screenshot checkpoint only. Record the final payment once, if authorized.
+
+| Time | Action |
+|---|---|
+| 0:00 | Show the public five-fee example totaling 9.50 USDC. Explain that Library and Laboratory both cost 1.00 USDC and have distinct tags. |
+| 0:20 | Select Customer in Varial on Test Net. Unlock privately. Check the site origin and sign only the view message. This is separate from payment approval. |
+| 0:40 | Show the 2.00 USDC Gate 1 receipt and both allocation IDs. Choose **Select all → Review selection** in the private statement. |
+| 1:00 | **Screenshot checkpoint.** Capture the review with three fees, 7.50 USDC and the 0.10 test XLM maximum. Stop before pressing Pay. Check the routes below. Keep wallet and session details off screen. |
+| 1:20 | Only after separate approval to proceed, choose **Pay 7.50 USDC with Varial** once. Verify Test Net, Customer, vault, one pay_batch and the amounts. Reject discrepancies or extra signing requests. |
+| 1:45 | Wait for reconciliation. Show the new hash, three transfer/allocation pairs, 7.50 receipt and unchanged Gate 1 receipt. Refresh and show zero open fees. If pending, refresh only. Never retry for another take. |
+
+| Invoice | USDC | Tag |
+|---|---:|---|
+| Tuition | 5.00 | 4262205668486519744 |
+| Examination | 2.00 | 6897776364166304945 |
+| Transportation | 0.50 | 1695017776983241962 |
+
+Before payment, reproduce the unsigned simulation from the repository root with the release WASM and public roles configured.
+
+```sh
+node --env-file=apps/web/.env.local --use-env-proxy --use-system-ca scripts/rehearse.ts
+```
+
+After settlement use the receipts for further takes. The rehearsal expects the original three open invoices.

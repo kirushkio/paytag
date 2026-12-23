@@ -1,8 +1,14 @@
 # PayTag Batch
 
+[Open PayTag on Stellar Testnet](https://paytag-su4r.onrender.com/). Render Free may sleep. Open the site a minute or two before judging or recording and wait for the statement to load.
+
+- Hosted startup verified by the operator with `[PAYTAG_VAULT_OK]` and `[PAYTAG_DB_OK] PostgreSQL TLS and schema ready.`
+- Vault `CAXGUYMOAYK6BV3KDXP2Y4J2DQ5JAXZMHBS5Z4JTTB2PPMWOCG6RGZEX`
+- Gate 1 · Ledger 6395564 · [9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d](https://horizon-testnet.stellar.org/transactions/9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d)
+
 PayTag lets a college distinguish two equal USDC fees in one Stellar transaction. Each invoice has a tagged vault address. One Varial payment signature authorizes the selected transfers, and the server checks the matching allocations before issuing a receipt.
 
-**Stellar Testnet only.** Use synthetic records. The public five-invoice demo is read-only. Private checkout uses real Testnet transactions and accepts up to two open invoices. Do not transfer funds directly to a sample address.
+**Stellar Testnet only.** Use synthetic records. The public five-invoice demo is read-only. Private checkout uses real Testnet transactions and accepts up to five open invoices. Do not transfer funds directly to a sample address.
 
 [Two-minute demo](docs/demo.md) · [Verified payment](docs/gate1.md) · [Private statement](docs/gate2.md) · [Evidence recovery](docs/gate3.md) · [Deployment](docs/deployment.md)
 
@@ -56,4 +62,4 @@ Build with the release and public role settings to exercise wallet browser tests
 
 ## Release boundaries
 
-This is a single-vault Testnet demo. Five-line simulations do not establish five-line live checkout. No mainnet, partial checkout, surplus returns, general multi-customer issuance or automatic archival backfill is enabled. See [deployment and rollback](docs/deployment.md) before hosting.
+This is a single-vault Testnet demo. Three simulation rounds covered sizes 1–5. Only the original two-line payment has a confirmed receipt in the recorded evidence. No mainnet, partial checkout, surplus returns, general multi-customer issuance or automatic archival backfill is enabled. See [deployment and rollback](docs/deployment.md) before hosting.

@@ -6,14 +6,15 @@ import { gateVault } from "./gate-payment.ts";
 import { assertPaymentOperation, batchOperation } from "./invocation.ts";
 import { TESTNET } from "./network.ts";
 
-export const liveLimit = 2;
+export const liveLimit = 5;
 export type Fee = {route: string; label: string; units: string; ref: string; due: string; w: string;
   refunded?: string; withdrawn?: string; hash?: string; transfer?: string; allocation?: string; ledger?: number; paid?: string; batch?: string};
 export type StatementData = {suspended?: boolean; fees: Fee[]; pending?: string; local: boolean; message?: string};
 
 export function payment(payer: string, rows: Fee[], intentHex: string, until: bigint) {
-  if (!rows.length || rows.length > liveLimit || rows.some(row => row.hash || Date.parse(row.due) <= Number(until) * 1000)) {
-    throw new Error("Choose up to two open, unexpired invoices.");
+  if (!rows.length || rows.length > liveLimit || new Set(rows.map(row => row.route)).size !== rows.length ||
+      rows.some(row => row.hash || !Number.isFinite(Date.parse(row.due)) || Date.parse(row.due) <= Number(until) * 1000)) {
+    throw new Error("Choose up to five distinct open, unexpired invoices.");
   }
   return {vault: gateVault, payer, intentHex, until, lines: rows.map(row =>
     ({route: row.route, units: BigInt(row.units), versionBefore: 1, grossBefore: 0n}))};

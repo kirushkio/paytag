@@ -106,7 +106,7 @@ export default function Statement({ invoices: sample, wallets, release }: { invo
         <div>
           <div className="college"><Landmark size={18}/>Northbridge College</div>
           <h1>Fee statement</h1>
-          <p>{live ? "Choose up to two invoices per Testnet payment." : "Five-invoice demo · Review sample fees without sending funds."}</p>
+          <p>{live ? "Choose up to five invoices per Testnet payment." : "Five-invoice demo · Review sample fees without sending funds."}</p>
         </div>
         <button className="print" onClick={() => window.print()}><Printer size={17}/>Print statement</button>
       </div>
@@ -118,7 +118,7 @@ export default function Statement({ invoices: sample, wallets, release }: { invo
             <h2>Open invoices <span>{invoices.length}</span></h2>
             <button className="link" disabled={!invoices.length || session.blocked}
               onClick={() => setSelected(all ? [] : invoices.slice(0,live ? liveLimit : invoices.length).map(item => item.ref))}>
-              {all ? "Deselect all" : live && invoices.length > liveLimit ? "Select first two" : "Select all"}
+              {all ? "Deselect all" : live && invoices.length > liveLimit ? "Select first five" : "Select all"}
             </button>
           </div>
           <div className="head row" aria-hidden="true">
@@ -163,7 +163,7 @@ export default function Statement({ invoices: sample, wallets, release }: { invo
             </div>
           </section>
           <div className="note"><ShieldCheck size={19}/><div><b>{live ? "Stellar Testnet" : "Testnet preview"}</b>
-            <p>{live ? "Review one batch in Varial. A receipt appears after both transfers and allocations are verified." : "These sample invoices are for review only. Trustline setup is a separate Testnet action."}</p>
+            <p>{live ? "Review one batch in Varial. A receipt appears after all transfers and allocations are verified." : "These sample invoices are for review only. Trustline setup is a separate Testnet action."}</p>
           </div></div>
         </aside>
       </div>
@@ -176,7 +176,7 @@ export default function Statement({ invoices: sample, wallets, release }: { invo
       </div>
       {view === "help" ? <div className="helpText">
         <h3>How do I choose fees?</h3>
-        <p>Toggle any invoice to include it in your total. You can review five sample fees or pay up to two open private invoices at once.</p>
+        <p>Toggle any invoice to include it in your total. You can review five sample fees or pay up to five open private invoices at once.</p>
         <h3>How are equal fees kept separate?</h3>
         <p>Each invoice has its own route to the college vault. Select Library and Laboratory, then expand each row in the review to compare their addresses.</p>
         <h3>Can I send funds?</h3>

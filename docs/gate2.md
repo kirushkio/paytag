@@ -1,6 +1,6 @@
 # Gate 2 private statement
 
-The public five-invoice demo uses synthetic labels, amounts and sample addresses. The separate private statement belongs to the configured Testnet Customer and Gate 1 vault. The demo uses the same five example fees as the original registration. The live balance starts with Library and Laboratory paid, 7.50 USDC outstanding, and a limit of two invoices per payment. No new invoices or transfers are created during setup.
+The public five-invoice demo uses synthetic labels, amounts and sample addresses. The separate private statement belongs to the configured Testnet Customer and Gate 1 vault. The demo uses the same five example fees as the original registration. The live balance starts with Library and Laboratory paid, 7.50 USDC outstanding, and a limit of five invoices per payment. No new invoices or transfers are created during setup.
 
 ## Supabase setup
 
@@ -32,7 +32,7 @@ Sync creates the private tables, seeds the five rows once and reconciles the Gat
 
 1. Open the app in a normal browser tab with Varial set to the Customer account on Test Net. Choose **Unlock with Varial**. Check the site origin, account and view-only purpose before signing the message. A single-use challenge expires in three minutes. The HTTP-only session expires in fifteen minutes.
 2. Review **Paid invoices**, expand the batch for transfer and allocation IDs, or use **Print receipts**. The ledger link opens Horizon. The public sample page remains available after **Lock statement**.
-3. Choose one or two open fees, then **Review selection**. Confirm the selected routes, USDC total and XLM network fee. Choosing the payment button simulates the batch and requests a single Varial payment signature. The fee ceiling is 0.10 test XLM.
+3. Choose one to five open fees, then **Review selection**. Confirm the selected routes, USDC total and XLM network fee. Choosing the payment button simulates the batch and requests a single Varial payment signature. The fee ceiling is 0.10 test XLM.
 4. After a timeout or reload, unlock again and choose **Refresh**. PayTag checks the saved transaction hash. If needed use **Recover a payment by transaction hash**. Do not approve another payment while the first is unresolved.
 
 ## Verification and boundaries
@@ -47,4 +47,4 @@ Run `npm run test:db -w @paytag/web` for isolated database tests. Run `npm test`
 
 Local preview verified on port 3000. The local PostgreSQL statement contained five invoices, one receipt and two allocations matching the original Stellar RPC evidence at ledger 6395564. Open fees totaled 7.50 USDC and no submission was pending. Browser coverage uses simulated Varial and private API responses. A live wallet sign-in remains unverified.
 
-**Hosted Supabase verification is pending until deployment.** Configure DATABASE_URL only in the hosting environment and leave PAYTAG_LOCAL_DB disabled there. Verify TLS connectivity, schema permissions and receipt counts before enabling hosted checkout. Local work does not require hosted credentials.
+Hosted Supabase startup and private statement verified. See [deployment evidence](deployment.md).

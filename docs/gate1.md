@@ -20,7 +20,7 @@ node --env-file=apps/web/.env.local --use-env-proxy --use-system-ca scripts/meas
 | 4 | 3964 | 3294922 | 4372 | 2684 | 0.0425085 |
 | 5 | 4716 | 3916940 | 5192 | 3292 | 0.0485954 |
 
-The five-line simulation used 17 of 400 footprint entries, 14 of 200 write entries and 272 of 200000 disk read bytes. Network ceilings were 400 million instructions, 132096 transaction bytes, 132096 write bytes and 16384 contract event bytes. RPC did not report actual memory use. Fees can change. These results do not demonstrate repeated live confirmation. Only the fixed two-line payment is enabled, with a maximum fee of 0.10 test XLM. The sample checkout remains separate.
+The five-line simulation used 17 of 400 footprint entries, 14 of 200 write entries and 272 of 200000 disk read bytes. Network ceilings were 400 million instructions, 132096 transaction bytes, 132096 write bytes and 16384 contract event bytes. RPC did not report actual memory use. Fees can change. These results do not demonstrate repeated live confirmation. The original Gate 1 approval covered only two lines. Private checkout now accepts one to five open invoices with a maximum fee of 0.10 test XLM. The sample checkout remains separate.
 
 ## Approval scope
 

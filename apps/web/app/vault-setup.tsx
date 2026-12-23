@@ -150,7 +150,7 @@ export function VaultSetup({wallets, release, busy, setBusy}: {
       <summary>Review vault settings</summary>
       <p>Treasury</p><code>{wallets.Treasury}</code>
       <p>Release WASM SHA-256</p><code>{RELEASE_SHA256}</code>
-      <p>Testnet ceiling of 5 payments and 5 registrations per batch. Private checkout allows up to two invoices.</p>
+      <p>Testnet ceiling of 5 payments and 5 registrations per batch. Private checkout allows up to five invoices.</p>
     </details>
   </div>;
 }

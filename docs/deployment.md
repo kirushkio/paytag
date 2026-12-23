@@ -1,6 +1,14 @@
 # Deployment checklist
 
-The release targets a long-running Node web service. The hosted database is pending deployment verification. The following is a Render example. No hosted service or paid resource is created by these instructions.
+[Open PayTag on Stellar Testnet](https://paytag-su4r.onrender.com/). Render Free may sleep. Open the site a minute or two before judging or recording and wait for the statement to load.
+
+- Hosted startup verified by the operator with `[PAYTAG_VAULT_OK]` and `[PAYTAG_DB_OK] PostgreSQL TLS and schema ready.`
+- Vault `CAXGUYMOAYK6BV3KDXP2Y4J2DQ5JAXZMHBS5Z4JTTB2PPMWOCG6RGZEX`
+- Gate 1 · Ledger 6395564 · [9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d](https://horizon-testnet.stellar.org/transactions/9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d)
+
+For the five-invoice limit, keep the existing environment, database and commands. Deploy the latest build/gate-3 commit if auto-deploy is off. Check both startup markers and successful sync, then refresh the private statement and confirm “Choose up to five invoices per Testnet payment.” After merging, switch the Render branch to main before deleting the old branch.
+
+## Recreate the service
 
 1. In Render select **New → Web Service → Git Provider → kirushkio/paytag**. Use branch **build/gate-3** or its merged commit, Node runtime and the repository root. Select a region near the Supabase project.
 2. Set **Build Command** to `npm ci --include=dev && npm run deploy:build`. Set **Start Command** to `npm run deploy:start`. Set **Health Check Path** to `/`. The build fetches the pinned release from Testnet if absent and verifies its checksum, contract settings and public account scope.

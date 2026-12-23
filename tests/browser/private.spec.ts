@@ -46,11 +46,11 @@ test("wallet login separates the demo from paid receipts and locks pending check
   await expect(page.locator(".receipts")).toContainText("2.00 USDC");
   await expect(page.locator(".balance")).toContainText("7.50 USDC");
   await expect(page.getByRole("checkbox")).toHaveCount(3);
-  await page.getByText("Select first two").click();
-  await expect(page.locator(".amount")).toContainText("7.00");
-  await expect(page.getByRole("checkbox",{name:/Transportation/})).toBeDisabled();
+  await page.getByText("Select all").click();
+  await expect(page.locator(".amount")).toContainText("7.50");
+  await expect(page.getByRole("checkbox",{name:/Transportation/})).toBeChecked();
   await page.getByRole("button",{name:"Review selection"}).click();
-  await expect(page.getByRole("dialog")).toContainText("Pay 7.00 USDC with Varial");
+  await expect(page.getByRole("dialog")).toContainText("Pay 7.50 USDC with Varial");
   await page.keyboard.press("Escape");
   await page.emulateMedia({media:"print"});
   await expect(page.locator(".receipts")).toBeVisible();
