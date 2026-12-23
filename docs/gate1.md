@@ -32,3 +32,20 @@ The Customer button requests one signature for one pay_batch operation. Each tra
 | Laboratory | 18222267106187372418 | WAXGUYMOAYK6BV3KDXP2Y4J2DQ5JAXZMHBS5Z4JTTB2PPMWOCG6RH7HCP5RSVFLHQKXFY |
 
 The preview checks the two transfer events, two allocations and one batch total both during simulation and after successful submission. A pending hash locks the button while confirmation is unresolved. Actual wallet prompt count requires observation in Varial.
+
+## Confirmed payment
+
+[Payment on Horizon](https://horizon-testnet.stellar.org/transactions/9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d) succeeded at ledger 6395564, transaction position 11. One pay_batch invocation and one envelope signature. The wallet operator reported one signing prompt. Horizon charged 0.0263127 test XLM.
+
+| Fee | Transfer event | Allocation event | USDC |
+|---|---|---|---:|
+| Library | 0027468738219520000-0000000000 | 0027468738219520000-0000000001 | 1.00 |
+| Laboratory | 0027468738219520000-0000000002 | 0027468738219520000-0000000003 | 1.00 |
+
+Batch event 0027468738219520000-0000000004 recorded two lines and 20000000 units (2.00 USDC). Both allocations had 1.00 available, zero withdrawn and zero refunded when checked. Managed holdings and vault balance both read 2.00 USDC. Horizon reported 18.00 USDC for Customer.
+
+Recheck during RPC retention using the original public role settings and release artifact.
+
+```sh
+node --env-file=apps/web/.env.local --use-env-proxy --use-system-ca scripts/verify-gate1.ts
+```
