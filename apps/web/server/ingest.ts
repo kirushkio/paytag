@@ -4,7 +4,7 @@ import {rpc,scValToNative,StrKey,Transaction,xdr} from "@stellar/stellar-sdk";
 import {gateVault} from "../../../packages/stellar/src/gate-payment.ts";
 import {TESTNET} from "../../../packages/stellar/src/network.ts";
 import {inspectVault, read} from "../../../packages/stellar/src/deployment.ts";
-import {due,invoices} from "../../../packages/stellar/src/registration.ts";
+import {sets,invoices,type InvoiceSet} from "../../../packages/stellar/src/registration.ts";
 import type {Database,Query} from "./database.ts";
 import {collect} from "./pages.ts";
 import {reconcile} from "./ledger.ts";
@@ -66,14 +66,17 @@ export async function advance(db:Database,scope:string,start:number,end:number,w
 
 // A registration and its payment can arrive in the same checkpoint window.
 // Use the manifest to decode, but expose rows only inside the verified ledger write.
-function recordingRows(plan:Context["plan"]) {
-  return invoices(plan,true).map(({id,units,name},i)=>({
-    route:String(id), units:String(units), label:name, ref:"REC-10"+(i+1), due, w:""
+function recordingRows(plan:Context["plan"], set:InvoiceSet) {
+  return invoices(plan,set).map(({id,units,name,deadline},i)=>({
+    route:String(id), units:String(units), label:name, ref:"REC-"+set+"0"+(i+1), due:deadline, w:""
   }));
 }
 
 export async function projectRegistration(q:Query,ctx:Context,events:xdr.ContractEvent[]) {
-  const recording = invoices(ctx.plan,true).some(item=>item.id===topics(events[0]!)[2]);
+  assert.equal(events.length,5);
+  const firstId = topics(events[0]!)[2];
+  const recording = sets.find(set=>invoices(ctx.plan,set).some(item=>item.id===firstId));
+  assert.ok(recording!==undefined);
   const drafts = invoices(ctx.plan,recording);
   assert.equal(events.length,drafts.length);
   for(const [i,event] of events.entries()) {
@@ -83,7 +86,7 @@ export async function projectRegistration(q:Query,ctx:Context,events:xdr.Contrac
     assert.deepEqual(native(event.body.v0.data),{terms:native(draft.terms),version:1});
   }
   if (!recording) return;
-  for(const row of recordingRows(ctx.plan)) {
+  for(const row of recordingRows(ctx.plan,recording)) {
     await q("insert into paytag.invoice(scope,route,ref,label,units,due) values($1,$2,$3,$4,$5,$6)",
       [ctx.scope,row.route,row.ref,row.label,row.units,row.due]);
   }
@@ -112,7 +115,9 @@ async function verifyGroup(group:rpc.Api.EventResponse[],ctx:Context,db:Database
     return [ctx.scope,e.id,String(ledger),hash,event.toXdr("base64")];
   });
   const fees=await list(db,ctx.scope);
-  fees.push(...recordingRows(ctx.plan).filter(row=>!fees.some(f=>f.route===row.route)));
+  for (const set of sets.slice(1)) {
+    fees.push(...recordingRows(ctx.plan,set).filter(row=>!fees.some(f=>f.route===row.route)));
+  }
   const proof=kind==="batch_paid" ? await reconcile(hash,ctx.payer,fees.map(f=>({...f,hash:undefined}))) : null;
   return async (q:Query)=>{
     for(const record of records) await q("insert into paytag.evidence values($1,$2,$3,$4,$5)",record);
@@ -155,8 +160,10 @@ async function audit(q:Query,ctx:Context) {
   assert.equal(managed,held);
   assert.equal(balance,held);
   const catalog=await q<{route:string}>("select route from paytag.invoice where scope=$1",[ctx.scope]);
-  const recording=invoices(ctx.plan,true);
-  assert.ok(catalog.length===5 || catalog.length===10);
+  const recording=sets.slice(1).flatMap(set=>invoices(ctx.plan,set));
+  assert.ok([5,10,15].includes(catalog.length));
+  const expected = sets.slice(0,catalog.length/5).flatMap(set=>invoices(ctx.plan,set));
+  assert.deepEqual(new Set(catalog.map(f=>f.route)),new Set(expected.map(f=>String(f.id))));
   await Promise.all([...invoices(ctx.plan),...recording].map(async item=>{
     const row=rows.find(r=>r.route===String(item.id));
     const id=xdr.ScVal.scvU64(item.id);
@@ -203,6 +210,7 @@ export async function ingest(db:Database,ctx:Context,strict=false) {
     if(start===first) assert.ok(groups.has("9ea8a36d689e7da90ab2e7e7d2af1a6f709171153225a953e8d94316e92e5bf7"));
     if(start<=6395564 && end>6395564) assert.ok(groups.has("9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d"));
     if(start<=6400645 && end>6400645) assert.ok(groups.has("125ddbdd0ca1aac057457f341c992dd7fc77f8ebd2d77ab4748129411fdfd6e7"));
+    if(start<=6400979 && end>6400979) assert.ok(groups.has("9ee69d92f2f87f379b9d8cf3881f9ace0dd1158345a47e4ecc58a1cb61176f0c"));
     stage="PROOF";
     const writes: Array<(q:Query)=>Promise<void>>=[];
     for(const group of groups.values()) writes.push(await verifyGroup(group,ctx,db));

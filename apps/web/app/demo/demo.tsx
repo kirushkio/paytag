@@ -8,7 +8,8 @@ import {icons, type Invoice, Route, Usdc, Waves} from "../invoice-ui";
 import "./demo.css";
 
 type Receipt = {id: string; lines: Invoice[]};
-type View = "help" | "review" | "approved" | "transfers" | "allocated" | "receipt";
+type Stage = "merchant" | "registered" | "customer" | "dashboard" | "treasury";
+type View = "wallet" | "help" | "review" | "approved" | "transfers" | "allocated" | "receipt";
 const mode = "Demo mode — simulated wallet.";
 const progress = ["One approval received", "Tagged transfers matched", "Allocations recorded"];
 const next = {approved:"transfers", transfers:"allocated", allocated:"receipt"} as const;
@@ -30,7 +31,13 @@ function Breakdown({receipt}: {receipt: Receipt}) {
 
 // No connection to a wallet, statement API or persistent ledger. The W address
 // identifies the invoice even when two simulated transfers have equal values.
-export default function Demo({invoices}: {invoices: Invoice[]}) {
+export default function Demo({invoices,vault}: {invoices: Invoice[]; vault:string}) {
+  const [stage,setStage] = useState<Stage>("merchant");
+  const [pending,setPending] = useState<Receipt>();
+  function go(step:Stage) {
+    setStage(step);
+    window.scrollTo(0,0);
+  }
   const [receipts,setReceipts] = useState<Receipt[]>([]);
   const [selected,setSelected] = useState<string[]>([]);
   const [view,setView] = useState<View>("review");
@@ -42,10 +49,18 @@ export default function Demo({invoices}: {invoices: Invoice[]}) {
   const busy = view==="approved" || view==="transfers" || view==="allocated";
 
   useEffect(()=>{
-    if (!busy) return;
-    const timer = window.setTimeout(()=>setView(next[view]),750);
+    if (!busy || !pending) return;
+    const timer = window.setTimeout(()=>{
+      if (view==="allocated") {
+        setReceipts(previous=>previous.some(r=>r.id===pending.id) ? previous : [pending,...previous]);
+        setPending(undefined);
+        setSelected([]);
+        setStage("dashboard");
+      }
+      setView(next[view]);
+    },900);
     return ()=>window.clearTimeout(timer);
-  },[busy,view]);
+  },[busy,view,pending]);
 
   function show(screen: View) {
     setView(screen);
@@ -53,19 +68,30 @@ export default function Demo({invoices}: {invoices: Invoice[]}) {
     dialog.current?.scrollTo(0,0);
   }
   function pay() {
-    if (view!=="review" || !chosen.length) return;
-    const receipt = {id:"DEMO-"+(receipts.length+1),lines:chosen};
-    setReceipts(previous=>previous.some(r=>r.id===receipt.id) ? previous : [receipt,...previous]);
-    setSelected([]);
+    if (view!=="wallet" || pending || !chosen.length) return;
+    // Match by W address, never by amount. Commit all matches in one state update.
+    const transfers=chosen.map(({w,units})=>({to:w,units}));
+    const lines=transfers.map(t=>open.find(row=>row.w===t.to && row.units===t.units));
+    if (!lines.every((row): row is Invoice=>!!row) || new Set(lines).size!==chosen.length) return;
+    setPending({id:"DEMO-"+(receipts.length+1),lines});
     setView("approved");
     dialog.current?.scrollTo(0,0);
   }
   function reset() {
+    go("merchant");
+    setPending(undefined);
     setReceipts([]);
     setSelected([]);
     setView("review");
   }
   const latest=receipts[0];
+  const collected=receipts.flatMap(r=>r.lines);
+  const merchant=stage==="merchant";
+  const treasury=stage==="treasury";
+  const customer=stage==="customer";
+  const step = busy ? 3 : merchant ? 1 : treasury ? 4 : stage==="dashboard" ? 3 : 2;
+  const title={merchant:"Register invoices",registered:"Unlock your statement",customer:"Choose invoices",
+    dashboard:"Payment dashboard",treasury:"Treasury overview"}[stage];
   return <>
     <header><div className="wrap bar">
       <a href="/" className="homeLink"><Brand/></a>
@@ -77,25 +103,61 @@ export default function Demo({invoices}: {invoices: Invoice[]}) {
     <main className="wrap demo">
       <div className="intro"><div>
         <div className="college"><Landmark size={18}/>Northbridge College</div>
-        <h1>Invoice dashboard</h1>
-        <p><b>{mode}</b> No funds move. Refresh to start over.</p>
+        <h1>{title}</h1>
+        <p><b>{mode}</b> No funds move.</p>
       </div></div>
+      <ol className="journey" aria-label="Demo steps">
+        {["Merchant","Customer","PayTag","Treasury"].map((role,i)=>
+          <li key={role} aria-current={step===i+1 ? "step":undefined}>
+            <span>{step>i+1 ? <Check size={15}/> : i+1}</span>{role}
+          </li>)}
+      </ol>
+      {(merchant || stage==="registered") ? <div className="columns">
+        <section className="panel demoList" key={stage}>
+          <h2>{merchant ? "Merchant invoices" : "Registered invoices"} <span>5</span></h2>
+          <p>{merchant ? "Each invoice gets a unique W route when registered." : "Expand any invoice to inspect its W route."}</p>
+          {invoices.map(row=>merchant ?
+            <div key={row.ref} className="draftLine"><span>{row.label}<small>{row.ref}</small></span>
+              <strong>{formatAmount(BigInt(row.units))} USDC</strong></div> :
+            <Route invoice={row} key={row.w} copyable={false}/>)}
+          <div className="reviewTotal">Invoice total <strong>{sum(invoices)} USDC</strong></div>
+        </section>
+        <aside className="panel demoList">
+          <h2>{merchant ? "Soroban vault" : "Customer access"}</h2>
+          <p>{merchant ? "One register_many call stores all five invoices in this demo contract. Registration moves no USDC." :
+            "The merchant registered five routes into one Soroban vault. Unlock the statement to choose which invoices to pay."}</p>
+          <code>{vault}</code>
+          {!merchant && <p className="done" role="status">✓ 5 invoices registered</p>}
+          <button className="primary" onClick={()=>go(merchant?"registered":"customer")}>
+            {merchant ? "Register 5 invoices" : "Unlock demo statement"} <ArrowRight size={17}/>
+          </button>
+        </aside>
+      </div> : <>
+      {!customer && <div className="panel results">
+        <div><h2>{treasury ? "Treasury · Merchant collections" : "PayTag · Payment verified"}</h2>
+          <p>{treasury ? "All collected USDC is held in the demo vault. Nothing has been withdrawn." :
+            "One simulated pay_batch matched each tagged transfer to an invoice."}</p>
+        </div>
+        <button className="primary" onClick={()=>go(treasury ? "dashboard" : "treasury")}>
+          {treasury ? "Back to dashboard" : "View Treasury"} <ArrowRight size={17}/>
+        </button>
+      </div>}
       <div className="columns">
         <section className="panel">
           <div className="panelTitle">
-            <h2>Invoices <span>{paid.size}/{invoices.length} paid</span></h2>
-            {!!open.length && <button className="link" onClick={()=>setSelected(all ? [] : open.map(row=>row.w))}>
+            <h2>{treasury ? "Held allocations" : "Invoices"} <span>{paid.size}/{invoices.length} paid</span></h2>
+            {customer && !!open.length && <button className="link" onClick={()=>setSelected(all ? [] : open.map(row=>row.w))}>
               {all ? "Deselect all" : "Select all"}</button>}
           </div>
           <div className="head row"><span>Merchant invoice</span><span>W route</span><span>Amount (USDC)</span></div>
-          {invoices.map((row,i)=>{
+          {(treasury ? collected : invoices).map((row,i)=>{
             const Icon=icons[i];
             const done=paid.has(row.w);
             const checked=selected.includes(row.w);
             return <div className="demoRow" key={row.w}>
               <div className="row">
                 <label className="titleCell">
-                  {done ? <CheckCircle2 className="done" size={20}/> : <>
+                  {done ? <CheckCircle2 className="done" size={20}/> : !customer ? null : <>
                     <input type="checkbox" checked={checked} onChange={()=>setSelected(prev=>
                       checked ? prev.filter(w=>w!==row.w) : [...prev,row.w])}/>
                     <span className="box">{checked && <Check size={14}/>}</span>
@@ -111,18 +173,18 @@ export default function Demo({invoices}: {invoices: Invoice[]}) {
               </div>
             </div>;
           })}
-          <div className="balance">Outstanding <strong>{sum(open)} USDC</strong></div>
+          <div className="balance">{treasury ? "Held in vault" : "Outstanding"} <strong>{sum(treasury ? collected : open)} USDC</strong></div>
         </section>
         <aside>
           <section className="panel">
             <div className="card"><Waves/>
-              <div className="cardTitle">{open.length ? "Selected total" : "Total paid"} <Layers size={21}/></div>
-              <div className="amount" aria-live="polite">{sum(open.length ? chosen : invoices)} <span><Usdc/>USDC</span></div>
-              <div className="caption">{open.length ? chosen.length+" invoices selected" : "All invoices paid"}</div>
+              <div className="cardTitle">{customer ? "Selected total" : "Collected"} <Layers size={21}/></div>
+              <div className="amount" aria-live="polite">{sum(customer ? chosen : collected)} <span><Usdc/>USDC</span></div>
+              <div className="caption">{customer ? chosen.length+" invoices selected" : paid.size+" invoices paid"}</div>
             </div>
             <div className="summary">
-              <h2>{open.length ? "Customer checkout" : "Demo complete"}</h2>
-              {open.length ? <>
+              <h2>{customer ? "Customer checkout" : "Vault summary"}</h2>
+              {customer ? <>
                 <p>Selected invoices <b>{chosen.length}</b></p>
                 <p>Simulated approvals <b>{chosen.length ? 1 : 0}</b></p>
                 <div className="action">
@@ -130,33 +192,47 @@ export default function Demo({invoices}: {invoices: Invoice[]}) {
                   <button className="primary" disabled={!chosen.length} onClick={()=>show("review")}>
                     Review selection <ArrowRight size={17}/></button>
                 </div>
-              </> : <button className="primary" onClick={reset}>Try again <RotateCcw size={16}/></button>}
+              </> : <>
+                <p>Collected <b>{sum(collected)} USDC</b></p>
+                <p>Held allocations <b>{paid.size}</b></p>
+                <p>Receipts <b>{receipts.length}</b></p>
+                <button className="primary" onClick={open.length ? ()=>go("customer") : reset}>
+                  {open.length ? "Pay remaining invoices" : "Try again"}
+                </button>
+              </>}
             </div>
           </section>
           {receipts.map(receipt=><section key={receipt.id} className="panel demoReceipt">
             <h2>Demo receipt</h2><Breakdown receipt={receipt}/>
           </section>)}
         </aside>
-      </div>
+      </div></>}
     </main>
-    <dialog ref={dialog} className="demoDialog" aria-labelledby="demoTitle" onCancel={e=>{if(busy)e.preventDefault();}}>
+    <dialog ref={dialog} className="demoDialog" aria-labelledby="demoTitle" onClose={()=>{if(view==="receipt") window.scrollTo(0,0);}} onCancel={e=>{if(busy)e.preventDefault();}}>
       <div className="dialogTitle">
         <h2 id="demoTitle">{view==="help" ? "About the demo" : view==="review" ? "Review selection" :
-          busy ? "Simulating checkout" : "Demo payment complete"}</h2>
+          view==="wallet" ? "Simulated Varial" : busy ? "PayTag · pay_batch" : "Demo payment complete"}</h2>
         {!busy && <button aria-label="Close" onClick={()=>dialog.current?.close()}><X size={20}/></button>}
       </div>
       <p><b>{mode}</b></p>
-      {view==="help" && <p>Select invoices and expand their W routes. Pay Demo simulates one approval for the entire batch. Never send funds to these sample addresses.</p>}
+      {view==="help" && <p>Select invoices and expand their W routes. Review the total and approve once in simulated Varial. Never send funds to these sample addresses.</p>}
       {view==="review" && <>
-        <p>Expand an invoice to check its W route. Pay Demo simulates one approval for the whole batch.</p>
+        <p>Expand an invoice to check its W route. Continue to simulated Varial for one approval.</p>
         {chosen.map(row=><Route key={row.w} invoice={row} copyable={false}/>)}
         <div className="reviewTotal">Selected total <strong>{sum(chosen)} USDC</strong></div>
-        <button className="primary" onClick={pay}>Pay Demo</button>
+        <button className="primary" onClick={()=>show("wallet")}>Pay Demo</button>
       </>}
-      {busy && latest && <div role="status">
+      {view==="wallet" && <>
+        <h2>Customer · pay_batch</h2>
+        <p>One approval covers all {chosen.length} selected invoices. This simulation will not contact a wallet or submit a transaction.</p>
+        <div className="reviewTotal">Batch total <strong>{sum(chosen)} USDC</strong></div>
+        <button className="primary" onClick={pay}>Approve once</button>
+        <button className="link" onClick={()=>show("review")}>Back to review</button>
+      </>}
+      {busy && pending && <div role="status">
         {progress.slice(0,view==="approved"?1:view==="transfers"?2:3).map(step=>
           <p className="done" key={step}>✓ {step}</p>)}
-        {latest.lines.map(row=><p key={row.w}>{row.label} · W…{row.w.slice(-7)} · {formatAmount(BigInt(row.units))} USDC</p>)}
+        {pending.lines.map(row=><p key={row.w}>{row.label} · W…{row.w.slice(-7)} · {formatAmount(BigInt(row.units))} USDC</p>)}
       </div>}
       {view==="receipt" && latest && <>
         <p>{latest.lines.length} tagged transfers matched to {latest.lines.length} allocations. Expand a paid invoice for its receipt.</p>

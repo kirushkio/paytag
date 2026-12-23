@@ -51,7 +51,7 @@ export default function Statement({wallets, release}: {wallets: Wallets; release
         <div>
           <div className="college"><Landmark size={18}/>Northbridge College</div>
           <h1>Fee statement</h1>
-          <p>{live ? "Choose up to five invoices per Testnet payment." : "Unlock your private statement or select Merchant for vault setup."}</p>
+          <p>{live ? "Select up to five open invoices for one Testnet payment." : "Select Merchant to register Recording 02. Switch to Customer and unlock after registration."}</p>
         </div>
         <button className="print" onClick={() => window.print()}><Printer size={17}/>Print statement</button>
       </div>

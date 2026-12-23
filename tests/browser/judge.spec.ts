@@ -6,7 +6,7 @@ for (const path of ["/judge-proof"]) {
     const requests:string[]=[];
     page.on("request",r=>requests.push(r.url()));
     await page.goto(path);
-    await expect(page.getByRole("heading",{name:"Judge Proof"})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Verified Payments"})).toBeVisible();
     await expect(page.getByText("14.00 USDC",{exact:true})).toBeVisible();
     await expect(page.locator("button,input,form")).toHaveCount(0);
     await expect(page.getByText("Open invoices")).toHaveCount(0);
@@ -28,5 +28,5 @@ test("the homepage offers only the two app modes",async({page})=>{
   await expect(page.getByRole("link")).toHaveCount(2);
   await expect(page.getByRole("link",{name:/Try Demo/})).toHaveAttribute("href","/demo");
   await expect(page.getByRole("link",{name:/Live Wallet App/})).toHaveAttribute("href","/customer");
-  await expect(page.locator("body")).not.toContainText(/Problem|Solution|Judge Proof|GitHub|Demo Video|Ledger/);
+  await expect(page.locator("body")).not.toContainText(/Problem|Solution|Verified Payments|Judge Proof|GitHub|Demo Video|Ledger/);
 });

@@ -13,32 +13,44 @@ const recordingFees = [
   ["Sports", 100], ["Printing", 50],
 ] as const;
 
-export function invoices(plan: Plan, recording = false) {
-  const digest = (name: string) => hash(new TextEncoder().encode((recording ? "Recording01/" : "Gate1/") + plan.vault.contractId() + "/" + name));
+export const recording02Fees = [
+  ["Tuition", 200], ["Examination", 75], ["Library", 50],
+  ["Laboratory", 50], ["Transportation", 25],
+] as const;
+export const recording02Due = "2027-04-15T12:00:00Z";
+export const sets = [0,1,2] as const;
+export type InvoiceSet = typeof sets[number];
+
+export function invoices(plan: Plan, recording: InvoiceSet = 0) {
+  const namespace = ["Gate1/", "Recording01/", "Recording02/"][recording];
+  const deadline = recording === 2 ? recording02Due : due;
+  const digest = (name: string) => hash(new TextEncoder().encode(namespace + plan.vault.contractId() + "/" + name));
   const group = sc.scvBytes(digest("group"));
-  return (recording ? recordingFees : fees).map(([name, cents]) => {
+  const items = recording === 2 ? recording02Fees : recording === 1 ? recordingFees : fees;
+  return items.map(([name, cents]) => {
     const id = new DataView(Uint8Array.from(digest(name)).buffer).getBigUint64(0);
     const units = BigInt(cents) * 100000n;
     const fields = {
-      due: sc.scvU64(BigInt(Date.parse(due) / 1000)),
+      due: sc.scvU64(BigInt(Date.parse(deadline) / 1000)),
       face: nativeToScVal(units, {type: "i128"}), group, id: sc.scvU64(id), partial: sc.scvBool(false),
     };
     const terms = sc.scvMap(Object.entries(fields).map(([k, val]) =>
       new xdr.ScMapEntry({key: sc.scvSymbol(k), val})));
-    return {name, id, units, terms};
+    return {name, id, units, terms, deadline};
   });
 }
 
-export async function nextStage(server: rpc.Server, plan: Plan, recording = false) {
+export async function nextStage(server: rpc.Server, plan: Plan, recording: InvoiceSet = 0) {
   const stage = await inspectVault(server, plan);
   if (stage !== "verified") return stage;
   if (recording) {
-    await Promise.all(invoices(plan).map(async ({id, terms, units}) => {
+    const previous = sets.slice(0,recording).flatMap(set=>invoices(plan,set));
+    await Promise.all(previous.map(async ({id, terms, units}) => {
       const value = await read(server, plan, plan.vault.call("get_invoice", sc.scvU64(id)));
       const state = scValToNative(value);
       if (!state || state.gross !== units || state.cancelled || value.type !== "scvMap" ||
           !value.value?.some(e => e.key.equals(sc.scvSymbol("terms")) && e.val.equals(terms))) {
-        throw new Error("Verify all original paid invoices before recording.");
+        throw new Error("Verify all previous paid invoices before recording.");
       }
     }));
   }
@@ -56,7 +68,7 @@ export async function nextStage(server: rpc.Server, plan: Plan, recording = fals
   return "register" as const;
 }
 
-export async function prepareRegistration(server: rpc.Server, plan: Plan, recording = false) {
+export async function prepareRegistration(server: rpc.Server, plan: Plan, recording: InvoiceSet = 0) {
   if (await nextStage(server, plan, recording) !== "register") throw new Error("Refresh to check registration.");
   const args = [sc.scvVec(invoices(plan, recording).map(item => item.terms))];
   const op = plan.vault.call("register_many", ...args);

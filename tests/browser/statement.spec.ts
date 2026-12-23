@@ -4,18 +4,20 @@ for (const width of [1280, 768, 390, 320]) {
   test(`select the equal fees separately and together at ${width}px`, async ({page}) => {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/demo");
+    await page.getByText("Register 5 invoices").click();
+    await page.getByText("Unlock demo statement").click();
     const review = page.getByRole("button", {name: "Review selection"});
     const total = page.locator(".amount");
     await expect(total).toContainText("0.00");
     await page.getByRole("button", { name: "Select all" }).click();
-    await expect(total).toContainText("9.50");
+    await expect(total).toContainText("4.00");
     await page.getByRole("button", { name: "Deselect all" }).click();
     await expect(review).toBeDisabled();
     await page.getByRole("checkbox", {name: /Library/}).check();
-    await expect(total).toContainText("1.00");
+    await expect(total).toContainText("0.50");
     await expect(page.getByRole("checkbox", {name: /Laboratory/})).not.toBeChecked();
     await page.getByRole("checkbox", {name: /Laboratory/}).check();
-    await expect(total).toContainText("2.00");
+    await expect(total).toContainText("1.00");
     await review.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -28,7 +30,7 @@ for (const width of [1280, 768, 390, 320]) {
     await page.keyboard.press("Escape");
     await expect(review).toBeFocused();
     await page.getByRole("button", {name: "Select all"}).click();
-    await expect(total).toContainText("9.50");
+    await expect(total).toContainText("4.00");
     await page.getByRole("button", {name: "Help"}).click();
     await expect(dialog).toContainText("Never send funds");
     await page.getByRole("button", {name: "Close"}).click();

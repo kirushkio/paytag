@@ -33,3 +33,27 @@
   .breakdown strong { font-size: 12px; }
   .demoDialog { padding-inline: 16px; }
 }
+.demo .intro { margin: 24px 0; }
+.journey { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0; margin: 0 0 20px; }
+.journey li, .journey span { display: flex; gap: 10px; align-items: center; justify-content: center; }
+.journey li { padding: 12px; border-bottom: 2px solid var(--border); color: var(--muted); font-weight: 550; }
+.journey span { background: #1b2c49; border-radius: 50%; width: 26px; height: 26px; font-size: 13px; }
+.journey [aria-current] { border-color: #7ee7ce; color: #7ee7ce; background: #10303a; border-radius: 12px 12px 0 0; }
+.journey [aria-current] span { background: #7ee7ce; color: #0a2734; }
+.demoList, .results { padding: 24px; }
+.demoList p, .results p { margin-top: 10px; font-size: 14px; }
+.demoList code { margin: 12px 0; user-select: text; }
+.demoList .primary, .summary > .primary { margin-top: 20px; }
+.draftLine, .results { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.draftLine { min-height: 64px; border-bottom: 1px solid var(--border); }
+.results { margin-bottom: 16px; }
+.results .primary { max-width: 240px; }
+@media(max-width:800px) {
+  .journey { gap: 3px; }
+  .journey li { flex-direction: column; padding: 8px 0; gap: 5px; font-size: 12px; }
+  .demoList, .results { padding: 16px; }
+  .results { flex-direction: column; align-items: stretch; }
+  .results .primary { max-width: none; }
+  .draftLine strong { font-size: 14px; }
+  .demo .intro h1 { font-size: 27px; }
+}

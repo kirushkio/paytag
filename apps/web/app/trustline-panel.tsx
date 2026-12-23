@@ -64,7 +64,7 @@ export default function TrustlinePanel({ wallets, release }: { wallets: Wallets;
   const ready = state?.trust?.is_authorized;
   return <section className="panel trustline" aria-label="USDC trustline">
     <div className="trustHeader">
-      <h2>Testnet USDC setup</h2>
+      <h2>Testnet wallet role</h2>
       <button className="link" disabled={busy} onClick={() => setRefresh(n => n + 1)}>
         <RefreshCw size={15}/>Refresh
       </button>

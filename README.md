@@ -2,14 +2,14 @@
 
 **[Open PayTag Batch](https://paytag-su4r.onrender.com/)**
 
-- **Try Demo** opens five sample invoices without a wallet. Choose **Select all → Review selection → Pay Demo** to simulate one approval. Inspect each tagged transfer and allocation, then return to the dashboard. Resetting clears only the browser simulation.
-- **Live Wallet App** opens the existing Varial Testnet workflow for the configured merchant and customer. Never share wallet credentials.
+- **Try Demo** walks through Merchant registration, Customer checkout, PayTag reconciliation and Treasury holdings. The five invoices total 4.00 USDC. This simulation needs no wallet and resets locally.
+- **Live Wallet App** uses Varial on Stellar Testnet. Follow the [Recording 02 guide](docs/demo.md) for the separate Merchant and Customer approvals. Live invoices appear only after registration is verified. Never share wallet credentials.
 
 Render Free may take a minute to wake up.
 
 ## Historical Testnet evidence
 
-[Judge Proof](https://paytag-su4r.onrender.com/judge-proof) is a separate read-only backup. Three verified Stellar Testnet payments settled **14.00 USDC** across ten invoices with **0.00 USDC outstanding**. Simulated receipts never appear here.
+[Verified Payments](https://paytag-su4r.onrender.com/judge-proof) is a separate read-only backup. Three verified Stellar Testnet payments settled **14.00 USDC** across ten invoices with **0.00 USDC outstanding**. Simulated receipts never appear here.
 
 ## Verify the batches
 

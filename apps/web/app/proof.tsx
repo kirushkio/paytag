@@ -15,7 +15,7 @@ export default function Proof() {
     <main className="wrap proof">
       <div className="proofHero" id="proof">
         <div><div className="college"><ShieldCheck size={19}/>PUBLIC RECORD · READ ONLY</div>
-          <h1>Judge Proof</h1>
+          <h1>Verified Payments</h1>
           <p>All {paid.length} invoices paid in {batches.length} batches. No wallet or sign-in needed.</p>
         </div>
         <div className="proofTotal"><span>Total settled</span><strong>{sum(paid)} USDC</strong>0.00 USDC outstanding</div>
@@ -44,7 +44,7 @@ export default function Proof() {
       <div className="proofVault">Vault contract <code>{vault}</code></div>
       <p>This snapshot records verified Testnet transactions. Horizon history can expire after a Testnet reset.</p>
       <nav className="proofLinks"><a href="https://paytag-su4r.onrender.com/">Live app</a>
-        <a href="/judge-proof">Judge Proof</a>
+        <a href="/judge-proof">Verified Payments</a>
         <a href="https://github.com/kirushkio/paytag#readme">GitHub README</a>
         <a href="/customer">Private statement</a></nav>
     </main>

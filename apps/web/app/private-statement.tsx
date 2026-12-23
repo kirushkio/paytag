@@ -142,7 +142,7 @@ export function Receipts({fees}: {fees: Fee[]}) {
   return <section className="panel receipts">
     <div className="panelTitle"><h2>Paid invoices <span>{paid.length}</span></h2>
       <button className="link" onClick={()=>window.print()}>Print receipts</button></div>
-    {Array.from(new Set(paid.map(f => f.hash!))).map(hash => {
+    {Array.from(new Set([...paid].sort((a,b)=>(b.ledger ?? 0)-(a.ledger ?? 0)).map(f => f.hash!))).map(hash => {
       const group = paid.filter(f => f.hash === hash);
       const first = group[0];
       const total = formatAmount(group.reduce((sum,f) => sum+BigInt(f.units),0n));

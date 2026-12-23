@@ -11,7 +11,7 @@
 
 ## Judge access
 
-Deploy main with the existing service commands and environment. Confirm both startup markers and successful reconciliation of 10 paid invoices and three receipts. Open [Judge Proof](https://paytag-su4r.onrender.com/judge-proof) in a signed-out browser. The backup should show 14.00 USDC paid. The homepage should offer only Try Demo and Live Wallet App. Verify that a demo checkout leaves the private statement and public proof unchanged. The static snapshot does not change on database refresh. Only publish additional public evidence after verification and approval. Private wallet access is at /customer.
+Deploy main with the existing service commands and environment. Confirm both startup markers and successful reconciliation of 10 paid invoices and three receipts. Open [Verified Payments](https://paytag-su4r.onrender.com/judge-proof) in a signed-out browser. The backup should show 14.00 USDC paid. The homepage should offer only Try Demo and Live Wallet App. Verify that a demo checkout leaves the private statement and public proof unchanged. The static snapshot does not change on database refresh. Only publish additional public evidence after verification and approval. Private wallet access is at /customer.
 
 ## Recreate the service
 

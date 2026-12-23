@@ -74,7 +74,7 @@ test("rollback preserves checkpoint on missing or invalid outflows, then reconci
 
 test("recording rows require five verified registrations and preserve prior receipts", async()=>{
   const ctx={scope:"recording",payer,plan:{vault:new Contract(gateVault)}} as ReturnType<typeof context>;
-  const drafts=invoices(ctx.plan,true);
+  const drafts=invoices(ctx.plan,1);
   assert.equal(new Set([...invoices(ctx.plan),...drafts].map(d=>d.id)).size,10);
   assert.equal(drafts.reduce((sum,d)=>sum+d.units,0n),45000000n);
   const events=drafts.map(d=>event(gateVault,[sc.scvSymbol("registered"),sc.scvU32(1),sc.scvU64(d.id)],
@@ -94,5 +94,18 @@ test("recording rows require five verified registrations and preserve prior rece
     assert.deepEqual(rows.slice(0,5),original);
     assert.deepEqual(rows.slice(5).map(r=>r.route),drafts.map(d=>String(d.id)));
     assert.ok(rows.slice(5).every(r=>!r.hash));
+    const fresh=invoices(ctx.plan,2);
+    const second=fresh.map(d=>event(gateVault,[sc.scvSymbol("registered"),sc.scvU32(1),sc.scvU64(d.id)],
+      map({terms:d.terms,version:sc.scvU32(1)})));
+    assert.equal(fresh.reduce((s,d)=>s+d.units,0n),40000000n);
+    await assert.rejects(register([...second.slice(0,4),events[4]!]));
+    assert.deepEqual(await list(db,ctx.scope),rows);
+    await register(second);
+    await assert.rejects(register(second));
+    const full=await list(db,ctx.scope);
+    assert.equal(new Set(full.map(r=>r.route)).size,15);
+    assert.deepEqual(full.slice(0,10),rows);
+    assert.deepEqual(full.slice(10).map(r=>r.ref),["REC-201","REC-202","REC-203","REC-204","REC-205"]);
+    assert.ok(full.slice(10).every(r=>!r.hash && +new Date(r.due)===Date.parse(fresh[0]!.deadline)));
   } finally {await db.close();}
 });
