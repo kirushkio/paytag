@@ -42,3 +42,9 @@ Only the browser sends the signed transaction to Stellar. Before that submission
 The scope is the original five full-payment invoices on one Testnet vault. No general invoice editor, additional customers, partial checkout, automatic historical indexing or refund projection is included. These synthetic labels and public Testnet transaction details are unsuitable for confidential student data.
 
 Run `npm run test:db -w @paytag/web` for isolated database tests. Run `npm test`, `npm run typecheck` and `npm run test:browser` for the remaining JavaScript checks. Browser tests simulate the extension and private session responses.
+
+## Verification status
+
+Local preview verified on port 3000. The local PostgreSQL statement contained five invoices, one receipt and two allocations matching the original Stellar RPC evidence at ledger 6395564. Open fees totaled 7.50 USDC and no submission was pending. Browser coverage uses simulated Varial and private API responses. A live wallet sign-in remains unverified.
+
+**Hosted Supabase verification is pending until deployment.** Configure DATABASE_URL only in the hosting environment and leave PAYTAG_LOCAL_DB disabled there. Verify TLS connectivity, schema permissions and receipt counts before enabling hosted checkout. Local work does not require hosted credentials.
