@@ -18,3 +18,28 @@ test("private checkout covers measured sizes and rejects invalid selections",()=
   for(const invalid of [[],rows,[first,first],[{...first,hash:"paid"}],[{...first,due:"invalid"}],[{...first,due:"2020-01-01"}]])
     assert.throws(()=>select(invalid),/open, unexpired/);
 });
+
+import {customInvoices} from "../packages/stellar/src/custom.ts";
+import {gateVault} from "../packages/stellar/src/gate-payment.ts";
+import {decodeRoute} from "../packages/stellar/src/routes.ts";
+
+test("custom drafts validate exact amounts, future dates, unique tags and signed groups",()=>{
+  const now=Date.UTC(2026,11,20);
+  const valid={label:"Studio",amount:"0.25",date:"2027-04-30",route:"123"};
+  const make=(changes:Partial<typeof valid>={})=>customInvoices(gateVault,[{...valid,...changes}],now)[0]!;
+  const row=make();
+  assert.equal(row.units,2500000n);
+  assert.equal(decodeRoute(gateVault,row.fee.w),"123");
+  for (const bad of [{label:"  "},{label:"x".repeat(65)},{date:""},{date:"2027-02-30"},{date:"2020-01-01"},
+    {amount:"0"},{amount:"-1"},{amount:"0.00000001"},{amount:"1e4"},{route:"0"}]) assert.throws(()=>make(bad));
+  assert.throws(()=>customInvoices(gateVault,[]));
+  assert.throws(()=>customInvoices(gateVault,[valid,valid]));
+  assert.throws(()=>customInvoices(gateVault,Array.from({length:6},(_,i)=>({...valid,route:String(i+1)}))));
+  assert.ok(!row.terms.equals(make({label:"Other"}).terms));
+  const pair=customInvoices(gateVault,[valid,{...valid,route:"124"}]);
+  const rows=pair.map(item=>({...item.fee,registration:"a".repeat(64)}));
+  const call=()=>payment("customer",rows,"ab".repeat(32),BigInt(now/1000));
+  assert.equal(call().lines.length,2);
+  rows[1]!.registration="b".repeat(64);
+  assert.throws(call);
+});

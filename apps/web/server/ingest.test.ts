@@ -120,3 +120,42 @@ test("recording rows require five verified registrations and preserve prior rece
     assert.deepEqual(final.slice(15).map(r=>r.ref),["REC-301","REC-302","REC-303","REC-304","REC-305"]);
   } finally {await db.close();}
 });
+
+import {Account, Keypair} from "@stellar/stellar-sdk";
+import {transaction} from "../../../packages/stellar/src/deployment.ts";
+import {customInvoices} from "../../../packages/stellar/src/custom.ts";
+import {saveRegistration,manifests} from "./registration.ts";
+
+test("a custom label requires the Merchant signature and the complete matching registration before checkout",async()=>{
+  const merchant=Keypair.random();
+  const vault=new Contract(gateVault);
+  const ctx={scope:"custom",payer,plan:{merchant:merchant.publicKey(),vault}} as ReturnType<typeof context>;
+  const drafts=["Music","Art"].map((label,i)=>({label,amount:"0.25",date:"2099-04-30",route:String(900+i)}));
+  const rows=customInvoices(gateVault,drafts);
+  const tx=transaction(new Account(merchant.publicKey(),"1"),vault.call("register_many",sc.scvVec(rows.map(r=>r.terms))));
+  const db=await connect(undefined,"memory://");
+  try {
+    await assert.rejects(saveRegistration(db.query,ctx,drafts,tx.toXdr()));
+    tx.sign(merchant);
+    const changed=structuredClone(drafts);
+    changed[0]!.label="Other";
+    await assert.rejects(saveRegistration(db.query,ctx,changed,tx.toXdr()));
+    const hash=await saveRegistration(db.query,ctx,drafts,tx.toXdr());
+    assert.equal(await saveRegistration(db.query,ctx,drafts,tx.toXdr()),hash);
+    assert.equal((await manifests(db.query,ctx)).length,0);
+    const events=rows.map(d=>event(gateVault,[sc.scvSymbol("registered"),sc.scvU32(1),sc.scvU64(d.id)],
+      map({terms:d.terms,version:sc.scvU32(1)})));
+    const register=(group:typeof events,key=hash)=>db.atomic(q=>projectRegistration(q,ctx,group,key));
+    await assert.rejects(register(events,"a".repeat(64)));
+    await assert.rejects(register(events.slice(0,1)));
+    await assert.rejects(register([...events].reverse()));
+    assert.deepEqual(await list(db,ctx.scope),[]);
+    await register(events);
+    await assert.rejects(register(events));
+    const fees=await list(db,ctx.scope);
+    assert.deepEqual(fees.map(f=>f.label),["Music","Art"]);
+    assert.ok(fees.every(f=>f.registration===hash && !f.hash));
+    assert.equal((await manifests(db.query,ctx)).length,2);
+    assert.deepEqual(await list(db,"other"),[]);
+  } finally {await db.close();}
+});

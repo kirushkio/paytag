@@ -4,7 +4,8 @@ for (const width of [1280, 768, 390, 320]) {
   test(`select the equal fees separately and together at ${width}px`, async ({page}) => {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/demo");
-    await page.getByText("Register 5 invoices").click();
+    await page.getByText("Load 5 examples").click();
+    await page.getByText("Register Invoices").click();
     await page.getByText("Unlock demo statement").click();
     const review = page.getByRole("button", {name: "Review selection"});
     const total = page.locator(".amount");

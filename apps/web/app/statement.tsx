@@ -2,7 +2,8 @@
 import {Brand} from "./brand";
 
 import { Access, Receipts, usePrivateStatement } from "./private-statement";
-import { liveLimit } from "../../../packages/stellar/src/checkout";
+import {Merchant} from "./merchant";
+import { batchGroup,liveLimit } from "../../../packages/stellar/src/checkout";
 import TrustlinePanel, { type Wallets } from "./trustline-panel";
 import { useRef, useState } from "react";
 import {
@@ -11,24 +12,29 @@ import {
 } from "lucide-react";
 import { formatAmount, totalPayment } from "../../../packages/domain/src/money";
 
-import {icons, dueDate, Route, Waves, Usdc} from "./invoice-ui";
+import {icons, dueDate, InvoiceBoard, Route, Waves, Usdc} from "./invoice-ui";
 
 export default function Statement({wallets, release}: {wallets: Wallets; release: string}) {
   const [selected, setSelected] = useState<string[]>([]);
   const [view, setView] = useState<"review" | "help">("review");
   const dialog = useRef<HTMLDialogElement>(null);
-  const session = usePrivateStatement(wallets.Customer, () => {
+  const [role, setRole] = useState<keyof Wallets>("Customer");
+  const [registering,setRegistering]=useState(false);
+  const session = usePrivateStatement(wallets[role], () => {
     setSelected([]);
     dialog.current?.close();
-  });
+  },role);
   const live = session.data;
-  const invoices = live?.fees.filter(f => !f.hash) ?? [];
+  const invoices = live?.fees.filter(f => !f.hash && Date.parse(f.due)>Date.now()) ?? [];
+  const expired = live?.fees.some(f=>!f.hash && Date.parse(f.due)<=Date.now());
   const chosen = invoices.filter(item => selected.includes(item.ref));
   const count = chosen.length;
-  const all = count === Math.min(liveLimit, invoices.length);
+  const activeGroup=chosen[0] ?? invoices[0];
+  const compatible=invoices.filter(item=>activeGroup && batchGroup(item)===batchGroup(activeGroup));
+  const all = count === Math.min(liveLimit,compatible.length);
   const total = formatAmount(count ? totalPayment(chosen.map(item => BigInt(item.units))) : 0n);
-  const due = formatAmount(invoices.length ? totalPayment(invoices.map(item => BigInt(item.units))) : 0n);
-  const [role, setRole] = useState<keyof Wallets>("Customer");
+  const due = formatAmount(invoices.reduce((n,row)=>n+BigInt(row.units),0n));
+
 
   function open(next: typeof view) {
     setView(next);
@@ -52,7 +58,7 @@ export default function Statement({wallets, release}: {wallets: Wallets; release
         <div>
           <div className="college"><Landmark size={18}/>Northbridge College</div>
           <h1>{role === "Merchant" ? "Merchant invoices" : role === "Treasury" ? "Treasury overview" : "Fee statement"}</h1>
-          <p>{live ? (invoices.length ? "Select up to five open invoices for one Testnet payment." : "No open invoices · 0.00 USDC outstanding") :
+          <p>{live && role!=="Customer" ? "Verified invoices and payments · Read only" : live ? (invoices.length ? "Select up to five open invoices for one Testnet payment." : (expired ? "No payable invoices · Due date passed" : "No open invoices · 0.00 USDC outstanding")) :
             role === "Customer" ? "Choose Merchant to register invoices or unlock your Customer statement below." :
             role === "Merchant" ? "Review the routes before you register. Switch to Customer after registration." :
             "Read-only vault totals and invoice status from Stellar Testnet."}</p>
@@ -60,15 +66,25 @@ export default function Statement({wallets, release}: {wallets: Wallets; release
         {live && <button className="print" onClick={() => window.print()}><Printer size={17}/>Print statement</button>}
       </div>
       {!live && Object.values(wallets).some(Boolean) && <TrustlinePanel wallets={wallets} release={release}
-        role={role} setRole={setRole} sessionBusy={session.busy}/>}
-      {role === "Customer" && wallets.Customer && release && <Access session={session}/>}
-      {live && invoices.length > 0 && <div className="columns">
+        role={role} setRole={setRole} busy={session.busy || registering} setBusy={setRegistering}/>}
+      {wallets[role] && release && !registering && <Access session={session}/>}
+      {!live && role==="Merchant" && release && <Merchant wallets={wallets} release={release}
+        busy={registering || session.busy} setBusy={setRegistering}/>}
+      {live && role!=="Customer" && <section className="panel editor">
+        <h2>Invoice board <span>{invoices.length} open</span></h2>
+        <InvoiceBoard rows={live.fees.map(f=>({...f,status:f.hash?"Paid": Date.parse(f.due)<=Date.now()?"Expired":"Open"}))}/>
+      </section>}
+      {live && role==="Customer" && !invoices.length && !live.suspended &&
+        <section className="panel editor">No open invoices yet. Merchant must register invoices first.</section>}
+      {live && role==="Customer" && compatible.length<invoices.length &&
+        <p>Pay one registration group at a time. Clear the selection to switch groups.</p>}
+      {live && role==="Customer" && invoices.length > 0 && <div className="columns">
         <section className="panel">
           <div className="panelTitle">
             <h2>Open invoices <span>{invoices.length}</span></h2>
             <button className="link" disabled={!invoices.length || session.blocked}
-              onClick={() => setSelected(all ? [] : invoices.slice(0,liveLimit).map(item => item.ref))}>
-              {all ? "Deselect all" : invoices.length > liveLimit ? "Select first five" : "Select all"}
+              onClick={() => setSelected(all ? [] : compatible.slice(0,liveLimit).map(item => item.ref))}>
+              {all ? "Deselect all" : compatible.length<invoices.length ? "Select group" : compatible.length > liveLimit ? "Select first five" : "Select all"}
             </button>
           </div>
           <div className="head row" aria-hidden="true">
@@ -80,9 +96,9 @@ export default function Statement({wallets, release}: {wallets: Wallets; release
             const deadline = dueDate(item.due);
             return <label key={item.ref} className="row fee">
               <span className="titleCell">
-                <input type="checkbox" checked={checked} disabled={(session.blocked || (!checked && count >= liveLimit))} onChange={() => toggle(item.ref)} />
+                <input type="checkbox" checked={checked} disabled={(session.blocked || (!checked && (count >= liveLimit || (count>0 && !compatible.includes(item)))))} onChange={() => toggle(item.ref)} />
                 <span className="box">{checked && <Check size={14} strokeWidth={3}/>}</span>
-                <span className={`icon shade${i}`}><Icon size={21} strokeWidth={1.8}/></span>
+                <span className={`icon shade${i % icons.length}`}><Icon size={21} strokeWidth={1.8}/></span>
                 <span>{item.label}<small>{item.ref}</small><time className="mobileDate">Due {deadline}</time></span>
               </span>
               <time className="date" dateTime={item.due}>{deadline}</time>
@@ -130,7 +146,7 @@ export default function Statement({wallets, release}: {wallets: Wallets; release
         <p>Each invoice has its own route to the college vault. Select two fees, then expand each row in the review to compare their addresses.</p>
         <h3>Can I send funds?</h3>
         <p>Unlock the private statement for Testnet payments. Varial will show the network fee in XLM.</p>
-      </div> : live && <>
+      </div> : live && role==="Customer" && <>
         <p>One pay_batch transaction · One Varial payment approval. Expand a row to check its W address. Maximum fee 0.10 test XLM.</p>
         {chosen.map(item => <Route key={item.ref} invoice={item}/>)}
         <div className="reviewTotal">Selected total <strong>{total} USDC</strong></div>

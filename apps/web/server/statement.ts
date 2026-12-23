@@ -33,7 +33,7 @@ export async function seed(db: Database, {scope, plan}: ReturnType<typeof contex
 }
 
 export async function list(db: Database, scope: string): Promise<Fee[]> {
-  const rows = await db.query<Fee>(`select i.route,i.ref,i.label,i.units::text,i.due,a.hash,
+  const rows = await db.query<Fee>(`select i.route,i.ref,i.label,i.units::text,i.due,i.registration,a.hash,
       a.transfer_event as transfer,a.allocation_event as allocation,r.ledger,r.paid_at as paid,r.batch_event as batch,
       coalesce((select sum(units) from paytag.outflow o where o.scope=i.scope and o.route=i.route and o.kind='refunded'),0)::text refunded,
       coalesce((select sum(units) from paytag.outflow o where o.scope=i.scope and o.route=i.route and o.kind='withdrawn'),0)::text withdrawn

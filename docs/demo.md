@@ -4,43 +4,39 @@ Open [PayTag Batch](https://paytag-su4r.onrender.com/). Allow Render Free a minu
 
 ## Try Demo
 
-1. **Merchant** — review the five drafts and demo Soroban vault. Click **Register 5 invoices**. Expand Library and Laboratory to compare their W routes.
-2. **Customer** — click **Unlock demo statement → Select all → Review selection**. Check 4.00 USDC. Choose **Pay Demo → Approve once** in simulated Varial.
-3. **PayTag** — watch the single simulated pay_batch match tagged transfers to allocations. Expand the receipt lines and choose **View dashboard**.
-4. **Treasury** — choose **View Treasury**. Confirm 4.00 USDC collected, five held allocations and one receipt. Use **Reset demo** to start over.
+Choose **Merchant → Create Invoice** and enter the examples below, or use **Load 5 examples** for the 4.00 USDC sample set. Click **Register Invoices**. Inspect the Open rows, then choose **Unlock demo statement → Select all → Review selection → Pay Demo → Approve once**. Expand a receipt and click **View Merchant dashboard → View Treasury**. Reset the demo for another take.
 
-The demo uses its own fixture vault, synthetic routes and in-memory receipts. It never connects to Varial or writes to the live statement.
+This is a simulated wallet and vault with separate routes and in-memory receipts. The demo never submits a transaction or generates a Testnet hash.
+
+## Live Wallet App · Custom invoices
+
+Choose **Live Wallet App** from the homepage. Use the configured accounts on Varial Test Net. Keep wallet unlock screens out of the recording. Leave Recording 03 untouched.
+
+| Example name | USDC |
+|---|---:|
+| Studio | 0.25 |
+| Music | 0.25 |
+| Lab | 0.50 |
+| Sports | 0.25 |
+| Printing | 0.25 |
+| **Total** | **1.50** |
+
+1. Check that the Customer has at least 1.50 available Testnet USDC and enough XLM for the network fee. Select **Merchant** in both Varial and PayTag. Leave the presets collapsed.
+2. Under **Create Invoice**, enter a name, amount and future due date. Click **Add Invoice** for each row. The deadline is 23:59:59 UTC on the selected day. Capture five Draft rows, unique W routes and the 1.50 USDC total. Switching roles or reloading discards unsaved drafts.
+3. Only when ready to record, click **Register Invoices**. Check the Merchant, Test Net, vault and one `register_many` call with five drafts and no USDC transfer. Approve once. Capture the registration hash, ledger and five Open rows. If uncertain, use **Check registration** or unlock the private board before retrying.
+4. Select **Customer** in both places. Choose **Unlock with Varial** and sign the view-only message. Refresh if indexing is pending. Choose **Select all → Review selection**. When more than one registration is open, choose a row and **Select group**. Capture the five matching W routes, 1.50 USDC total and one `pay_batch`.
+5. Only after checking the details, click **Pay 1.50 USDC with Varial**. Verify Customer, Test Net, one batch and the amount. Approve once. Capture **Payment verified**, Paid rows, receipt, ledger, transaction hash and allocation IDs. For uncertain confirmation, refresh or recover the existing hash. Never repeat a payment for a retake.
+6. Choose **Lock statement**. Switch both places to **Merchant → Unlock board with Varial**. Sign only the view message. Match the Paid rows and expand the newest receipt to show the hash, ledger and individual allocations. Lock again, switch to **Treasury**, unlock the board with its own view message, and capture collections and holdings.
+
+The Merchant and Treasury boards are read-only after unlocking. Only the Customer can check out. One registration creates one payment group. Pay up to five unexpired invoices in that group per checkout.
 
 ## Live Wallet App · Recording 02 is paid
 
-The five Recording 02 invoices settled in one 4.00 USDC payment on Testnet ledger 6403025. Keep all 15 paid invoices and four receipts. To show the existing result, select **Merchant** or **Treasury** and capture the Recording 02 board. To show the real receipt, choose **Customer** in both Varial and PayTag. Choose **Unlock with Varial** and sign only the view message. Look for the 4.00 USDC receipt at ledger 6403025. Do not pay again.
+The five Recording 02 invoices settled in one 4.00 USDC payment on Testnet ledger 6403025. Keep all 15 paid invoices and four receipts. To show the existing result, select **Merchant** or **Treasury**, expand the presets and capture the Recording 02 board. To show the real receipt, choose **Customer** in both Varial and PayTag. Choose **Unlock with Varial** and sign only the view message. Look for the 4.00 USDC receipt at ledger 6403025. Do not pay again.
 
-## Optional live retake · Recording 03
+## Presets
 
-Use **Try Demo** for unlimited rehearsals. Recording 03 is a separate set with new IDs, routes and group. Previewing the drafts requests no signature. Only verified registration adds them to checkout.
-
-| Fee | USDC | Paid reference | New reference | New route tag |
-|---|---:|---|---|---|
-| Tuition | 2.00 | REC-201 | REC-301 | 16855686172736700551 |
-| Examination | 0.75 | REC-202 | REC-302 | 12939573039896209697 |
-| Library | 0.50 | REC-203 | REC-303 | 6026997378654506702 |
-| Laboratory | 0.50 | REC-204 | REC-304 | 12588615071409081023 |
-| Transportation | 0.25 | REC-205 | REC-305 | 13272419733840130983 |
-
-Due 15 April 2027 at 12:00 UTC. Verify vault `CAXGUYMOAYK6BV3KDXP2Y4J2DQ5JAXZMHBS5Z4JTTB2PPMWOCG6RGZEX`. Keep wallet unlock and credentials out of frame. Reject unexpected networks, signers, amounts, methods or additional transaction approvals.
-
-1. **Balance.** Select Customer on Test Net and check for at least 4.00 available USDC plus fee XLM. If short, use the [Circle faucet](https://faucet.circle.com/) with Stellar Testnet and the public Customer address. Refresh the balance.
-2. **Merchant screenshot before registration.** Choose Merchant in Varial and in **Live Wallet App → Testnet wallet role**. Choose **Preview Recording 03**. Capture all five Draft rows, 4.00 USDC and the vault. Expand a W route to compare its tag with the table.
-3. **Registration.** Only when ready to record, click **Register Recording 03** once. Check one Merchant `register_many` with five invoices and no USDC transfer. Approve once. Capture the registration hash and five Open rows. If status is uncertain use Refresh and check the board again.
-4. **Customer screenshot before payment.** Switch Varial and PayTag to Customer. Click **Unlock with Varial**. Sign only the view message. Refresh if indexing is pending. Capture **Open invoices → Select all → Review selection** with five REC-30x rows, distinct W routes, one `pay_batch` and 4.00 USDC. Stop if any detail differs.
-5. **Payment.** Only when ready, click **Pay 4.00 USDC with Varial**. Verify Customer, Test Net, one `pay_batch`, five transfers totaling 4.00 USDC and at most 0.10 test XLM in fees. Approve once. Capture **Payment verified**, transaction hash, five Paid lines, transfer and allocation IDs, and zero outstanding. If confirmation is uncertain, refresh or recover by hash. Never resubmit for a retake.
-6. **Treasury screenshot.** Choose **Lock statement → Treasury → View Recording 03**. Capture the paid board, 4.00 USDC collected for this set, receipt summary and actual managed holdings. With no other activity, expected gross collections and holdings are 22.00 USDC each.
-
-Read-only rehearsal from the repository root checks the configured release and public roles. It simulates registration for drafts or checkout for a fully open and funded set. It cannot sign or submit.
-
-```sh
-node --env-file=apps/web/.env.local --use-env-proxy --use-system-ca scripts/rehearse.ts --03
-```
+Merchant and Treasury can expand **Recording 02 and 03 · Preset invoices and vault** to inspect the existing sets. Previewing Recording 03 does not sign or submit anything. It is separate from custom invoices. The custom walkthrough requires no preset registration.
 
 ## Backup evidence
 

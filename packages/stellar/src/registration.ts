@@ -40,7 +40,7 @@ export function invoices(plan: Plan, recording: InvoiceSet = 0) {
   });
 }
 
-type Draft = ReturnType<typeof invoices>[number];
+type Draft = Pick<ReturnType<typeof invoices>[number],"id"|"units"|"terms"|"deadline">;
 export function invoiceStatus(item: Draft, value: xdr.ScVal, now: number) {
   if (value.type === "scvVoid") return "Draft";
   if (value.type !== "scvMap" || !value.value?.some(entry =>
@@ -85,12 +85,18 @@ export async function nextStage(server: rpc.Server, plan: Plan, recording: Invoi
 
 export async function prepareRegistration(server: rpc.Server, plan: Plan, recording: InvoiceSet = 0) {
   if (await nextStage(server, plan, recording) !== "register") throw new Error("Refresh to check registration.");
-  const args = [sc.scvVec(invoices(plan, recording).map(item => item.terms))];
+  return prepareDrafts(server,plan,invoices(plan,recording));
+}
+
+export async function prepareDrafts(server:rpc.Server,plan:Plan,items:Draft[]) {
+  if (!items.length || items.length>5 || new Set(items.map(item=>item.id)).size!==items.length)
+    throw new Error("Choose one to five unique drafts.");
+  const args = [sc.scvVec(items.map(item => item.terms))];
   const op = plan.vault.call("register_many", ...args);
   const tx = transaction(await server.getAccount(plan.merchant), op);
   const sim = await server.simulateTransaction(tx);
   if (!rpc.Api.isSimulationSuccess(sim) || rpc.Api.isSimulationRestore(sim) ||
-      !sim.result?.retval.equals(sc.scvU32(5))) throw new Error("Registration simulation failed.");
+      !sim.result?.retval.equals(sc.scvU32(items.length))) throw new Error("Registration simulation failed.");
   const expected = new xdr.SorobanAuthorizationEntry({
     credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
     rootInvocation: new xdr.SorobanAuthorizedInvocation({

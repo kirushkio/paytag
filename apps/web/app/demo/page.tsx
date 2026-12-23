@@ -1,5 +1,5 @@
 import {recording02Due, recording02Fees} from "../../../../packages/stellar/src/registration";
-import {encodeRoute} from "../../../../packages/stellar/src/routes";
+import {formatAmount} from "../../../../packages/domain/src/money";
 import Demo from "./demo";
 
 export const metadata = {title: "Try Demo · PayTag Batch", description: "Practice a simulated invoice checkout without a wallet."};
@@ -7,10 +7,8 @@ export const metadata = {title: "Try Demo · PayTag Batch", description: "Practi
 // Mirror Recording 02 amounts with a separate fixture vault and synthetic tags.
 const vault = "CACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQLC2U";
 export default function Page() {
-  const invoices = recording02Fees.map(([label,cents],index)=>{
-    const route=String(201+index);
-    return {ref:"DEMO-"+route,label,units:String(BigInt(cents)*100000n),
-      due:recording02Due,route,w:encodeRoute(vault,route)};
-  });
-  return <Demo invoices={invoices} vault={vault}/>;
+  const samples=recording02Fees.map(([label,cents],index)=>({
+    label,amount:formatAmount(BigInt(cents)*100000n),date:recording02Due.slice(0,10),route:String(201+index)
+  }));
+  return <Demo samples={samples} vault={vault}/>;
 }

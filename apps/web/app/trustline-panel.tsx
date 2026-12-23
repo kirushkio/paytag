@@ -14,13 +14,11 @@ function errorMessage(error: unknown) {
   return "Could not reach Testnet or Varial. Refresh to check your account before retrying.";
 }
 
-export default function TrustlinePanel({ wallets, release, role, setRole, sessionBusy }: {
+export default function TrustlinePanel({ wallets, release, role, setRole, busy, setBusy }: {
   wallets: Wallets; release: string; role: keyof Wallets;
-  setRole: (role:keyof Wallets)=>void; sessionBusy:boolean;
+  setRole: (role:keyof Wallets)=>void; busy:boolean; setBusy:(value:boolean)=>void;
 }) {
   const [state, setState] = useState<State>();
-  const [working, setBusy] = useState(false);
-  const busy = working || sessionBusy;
   const [message, setMessage] = useState("");
   const [refresh, setRefresh] = useState(0);
   const address = wallets[role];
@@ -95,8 +93,9 @@ export default function TrustlinePanel({ wallets, release, role, setRole, sessio
     </div>
     <div role="status">{message}</div>
     {state?.pending && <code>{state.pending}</code>}
-    {role !== "Customer" && ready && <VaultSetup key={role} merchant={role === "Merchant"}
-      wallets={wallets} release={release} busy={busy} setBusy={setBusy} />}
+    {role !== "Customer" && ready && <details key={role} className="presets"><summary>Recording 02 and 03 · Preset invoices and vault</summary>
+      <VaultSetup merchant={role === "Merchant"}
+      wallets={wallets} release={release} busy={busy} setBusy={setBusy} /></details>}
     <details>
       <summary>Circle USDC issuer and contract</summary>
       <p>Testnet issuer</p><code>{TESTNET.issuer}</code>

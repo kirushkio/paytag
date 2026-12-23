@@ -173,7 +173,7 @@ function RecordingBoard({wallets, release, busy, setBusy, merchant, set, select}
       <InvoiceBoard rows={rows}/>
       <div className="vaultFigures">
         <div>Recording 0{set} collected<strong>{sum(paid)} USDC</strong></div>
-        <div>All sets collected<strong>{formatAmount(state.collected)} USDC</strong></div>
+        <div>Presets collected<strong>{formatAmount(state.collected)} USDC</strong></div>
         <div>Held in vault<strong>{formatAmount(state.held)} USDC</strong></div>
       </div>
       {paid.length > 0 && <div className="receiptDigest">

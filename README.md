@@ -2,8 +2,8 @@
 
 **[Open PayTag Batch](https://paytag-su4r.onrender.com/)**
 
-- **Try Demo** walks through Merchant registration, Customer checkout, PayTag reconciliation and Treasury holdings. The five invoices total 4.00 USDC. This simulation needs no wallet and resets locally.
-- **Live Wallet App** uses Varial on Stellar Testnet. The Merchant board shows drafts and verified invoice status. Customer checkout only lists registered, unpaid invoices. Recording 02 settled on ledger 6403025. See the [recording guide](docs/demo.md) for the receipt and optional Recording 03 retake. Never share wallet credentials.
+- **Try Demo** lets you create up to five invoices or load five examples. Practice registration, checkout, receipts and Treasury review with a simulated wallet. Reset for another take.
+- **Live Wallet App** lets the configured Merchant create and register invoices on Stellar Testnet. The Customer unlocks the statement and pays up to five invoices from one registration. Merchant and Treasury can sign a view-only message to verify Paid rows and allocations. See the [recording guide](docs/demo.md).
 
 Render Free may take a minute to wake up.
 
@@ -40,7 +40,7 @@ Vault contract · `CAXGUYMOAYK6BV3KDXP2Y4J2DQ5JAXZMHBS5Z4JTTB2PPMWOCG6RGZEX`
 
 The [public snapshot](apps/web/app/judge-proof/verified.json) contains only these selected Testnet records and their matching event IDs. It was checked against RPC transaction results, indexed events and vault state. Horizon history may expire. The public page makes no private statement request.
 
-The [private statement](https://paytag-su4r.onrender.com/customer) remains restricted to the configured Customer. These invoices cannot be paid again. Never share wallet credentials.
+Customer checkout stays restricted to the configured Customer. Merchant and Treasury have separately authenticated, read-only invoice boards. These invoices cannot be paid again. Never share wallet credentials.
 
 [Judge walkthrough](docs/demo.md) · [Gate 1 evidence](docs/gate1.md) · [Private statement](docs/gate2.md) · [Evidence recovery](docs/gate3.md) · [Deployment](docs/deployment.md)
 
@@ -66,7 +66,7 @@ Open `/customer`. Choose Customer in Varial, switch to Test Net and select **Unl
 - [Vault](contracts/paytag-vault/src/lib.rs) checks the owner, network, token, group, intent, version, amount and expiry. Treasury withdrawals and refunds draw from individual allocations.
 - [Checkout](packages/stellar/src/checkout.ts) simulates and checks the exact payment and transfer authorizations. The browser broadcasts after a durable hash reservation.
 - [Ingestion](apps/web/server/ingest.ts) follows RPC pages, reconstructs transactions, checks token and vault evidence, and commits complete ranges with their checkpoints. Unverified ranges pause checkout. Refunds and withdrawals reduce held balances without rewriting the original receipt.
-- [PostgreSQL](apps/web/server/schema.sql) isolates private records from anonymous access. The server verifies one-use wallet challenges and scopes sessions to the demo customer. Local mode uses PGlite. Hosted Supabase verification is deferred to deployment.
+- [PostgreSQL](apps/web/server/schema.sql) isolates private records from anonymous access. The server verifies one-use wallet challenges and scopes sessions to individual roles. Local mode uses PGlite. Hosted Supabase verification is deferred to deployment.
 
 ## Checks
 

@@ -10,12 +10,13 @@ for (const width of [320,1280]) {
     await page.goto("/");
     await page.getByRole("link",{name:/Try Demo/}).click();
     await expect(page.getByText("Demo mode — simulated wallet.",{exact:true}).first()).toBeVisible();
+    await page.getByText("Load 5 examples").click();
     await expect(page.locator(".invoiceBoard [data-state=Draft]")).toHaveCount(5);
     await expect(page.locator(".invoiceBoard time")).toHaveText(Array(5).fill("Apr 15, 2027"));
     await page.getByLabel("Laboratory W route").click();
     await expect(page.locator(".invoiceBoard details[open] code")).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-    await page.getByText("Register 5 invoices").click();
+    await page.getByText("Register Invoices").click();
     await expect(page.locator(".invoiceBoard [data-state=Open]")).toHaveCount(5);
     await expect(page.getByText(/5 invoices registered/)).toBeVisible();
     expect(new Set(await page.locator(".demoList details code").allTextContents()).size).toBe(5);
@@ -34,7 +35,7 @@ for (const width of [320,1280]) {
     await dialog.getByText("Approve once").click();
     await expect(dialog).toContainText("pay_batch");
     await expect(dialog).toContainText("5 tagged transfers matched to 5 allocations");
-    await dialog.getByText("View dashboard").click();
+    await dialog.getByText("View Merchant dashboard").click();
     await expect(page.locator(".demoRow b.done")).toHaveCount(5);
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await expect(page.locator(".balance")).toContainText("0.00 USDC");
@@ -49,7 +50,7 @@ for (const width of [320,1280]) {
     await expect(page.locator(".demoRow")).toHaveCount(5);
     await expect(page.locator(".demoReceipt")).toHaveCount(1);
     await page.getByText("Try again").click();
-    await expect(page.locator(".invoiceBoard [data-state=Draft]")).toHaveCount(5);
+    await expect(page.getByText("Register Invoices")).toBeDisabled();
     await expect(receipt).toHaveCount(0);
     expect(network).toEqual([]);
   });
@@ -57,7 +58,8 @@ for (const width of [320,1280]) {
 
 test("partial demo payments cannot repay settled invoices",async({page})=>{
   await page.goto("/demo");
-  await page.getByText("Register 5 invoices").click();
+  await page.getByText("Load 5 examples").click();
+    await page.getByText("Register Invoices").click();
   await page.getByText("Unlock demo statement").click();
   await page.getByRole("checkbox",{name:/Library/}).check();
   for(const amount of ["0.50","3.50"]){
@@ -68,7 +70,7 @@ test("partial demo payments cannot repay settled invoices",async({page})=>{
     await expect(dialog).toContainText("Simulated Varial");
     await dialog.getByText("Approve once").click();
     await expect(dialog).toContainText("pay_batch");
-    await dialog.getByText("View dashboard").click();
+    await dialog.getByText("View Merchant dashboard").click();
     await expect(page.getByRole("checkbox",{name:/Library/})).toHaveCount(0);
     if(amount==="0.50"){
       await page.getByText("Pay remaining invoices").click();

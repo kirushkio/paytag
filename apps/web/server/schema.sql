@@ -72,3 +72,14 @@ alter table paytag.checkpoint enable row level security;
 alter table paytag.evidence enable row level security;
 alter table paytag.outflow enable row level security;
 revoke all on all tables in schema paytag from public;
+
+-- A private draft manifest remains invisible to checkout until the exact
+-- authorized registration transaction and every Registered event are verified.
+create table if not exists paytag.registration (
+  scope text not null, hash text not null check(hash ~ '^[a-f0-9]{64}$'),
+  manifest jsonb not null, confirmed boolean not null default false,
+  primary key(scope,hash)
+);
+alter table paytag.registration enable row level security;
+revoke all on paytag.registration from public;
+alter table paytag.invoice add column if not exists registration text;

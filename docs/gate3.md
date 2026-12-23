@@ -31,3 +31,9 @@ At the original demo state expect 10 events, one receipt and two allocations tot
 After ledger 6400645 the original statement has 17 events, two receipts and five allocations totaling 95000000 units. Recording 01 adds five registration events before checkout and eleven payment events if paid as a single batch. A clean replay can encounter registration and payment in one checkpoint window. It validates the payment against the manifest and commits registration before the allocation foreign keys. It never resets the previous checkpoint.
 
 Recording 02 settled on ledger 6403025, bringing the private statement to fifteen paid invoices, four receipts and 18.00 USDC gross. Recording 03 uses its own references, group and routes. Drafts enter the private statement only after verified registration. Keep the same database and checkpoint. After registration, only deploy releases that recognize these routes.
+
+## Custom registration
+
+The private database stores the canonical invoice descriptions by transaction hash after verifying the exact Merchant signature, vault and registration arguments. The group hash binds names, amounts, dates and random route tags to the signed transaction. The browser submits only after this write succeeds. No signed envelope is stored. A saved description cannot grant a session or publish invoices.
+
+The indexer matches every registered term, event and transaction before adding the invoices to the private statement. Registration and payment can share a checkpoint window. Preserve the registration table along with the receipts, evidence and checkpoints. The private names cannot be reconstructed from the chain alone. Use the same database for every deployment.

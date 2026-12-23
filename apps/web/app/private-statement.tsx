@@ -8,7 +8,7 @@ import { prepareCheckout, type Fee, type StatementData } from "../../../packages
 import { formatAmount } from "../../../packages/domain/src/money";
 import { checkWallet, verifySigned } from "./trustline";
 
-async function api(action: string, args: Record<string,string> = {}) {
+async function request(action: string, args: Record<string,string> = {}) {
   const response = await fetch("/api/statement", {method: "POST", cache: "no-store",
     headers: {"Content-Type":"application/json"}, body: JSON.stringify({action,...args})});
   const result = await response.json();
@@ -16,11 +16,13 @@ async function api(action: string, args: Record<string,string> = {}) {
   return result;
 }
 
-export function usePrivateStatement(address: string, reset: () => void) {
+export function usePrivateStatement(address: string, reset: () => void,role:"Merchant"|"Treasury"|"Customer") {
+  const api=(action:string,args:Record<string,string>={})=>request(action,{...args,role});
   const [data, setData] = useState<StatementData>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [locked, setLocked] = useState(false);
+  useEffect(()=>{setNotice("");},[role]);
   const working = useRef(false);
   const generation = useRef(0);
   const networkPassphrase = TESTNET.passphrase;
@@ -52,11 +54,11 @@ export function usePrivateStatement(address: string, reset: () => void) {
         return;
       }
       if (action === "unlock") {
-        setNotice("Connect the Customer wallet and sign a view-only message.");
+        setNotice("Connect the "+role+" wallet and sign a view-only message.");
         const wallet = await checkWallet(address, true);
         const {message} = await api("challenge");
         if (!/Challenge [a-f0-9]{64}$/.test(message) || !message.startsWith("PayTag Batch · View private Testnet invoices and receipts\n" + location.origin +
-          "\nCustomer " + address + "\nNo payment authorized.\nChallenge ")) throw new Error("Unexpected login request.");
+          "\n"+role+" " + address + "\nNo payment authorized.\nChallenge ")) throw new Error("Unexpected login request.");
         const signed = await wallet.signMessage(message, {address, networkPassphrase});
         if (signed.error || !signed.signedMessage || signed.signerAddress !== address) throw new Error("Wallet sign-in cancelled.");
         const signature = typeof signed.signedMessage === "string" ? signed.signedMessage :
@@ -64,7 +66,7 @@ export function usePrivateStatement(address: string, reset: () => void) {
         await api("unlock",{signature});
       }
       if (action === "pay") {
-        if (!data || locked || data.suspended || data.pending) throw new Error("Refresh to check the previous payment.");
+        if (role!=="Customer" || !data || locked || data.suspended || data.pending) throw new Error("Refresh to check the previous payment.");
         setNotice("Simulating the selected invoices…");
         const wallet = await checkWallet(address, true);
         const {tx, server} = await prepareCheckout(address,rows);
@@ -105,25 +107,25 @@ export function usePrivateStatement(address: string, reset: () => void) {
       setBusy(false);
     }
   }
-  return {data,busy,notice,run,blocked: busy || locked || !!data?.suspended || !!data?.pending};
+  return {data,role,busy,notice,run,blocked: busy || locked || !!data?.suspended || !!data?.pending};
 }
 
 export function Access({session}: {session: ReturnType<typeof usePrivateStatement>}) {
-  const {data, run, busy, notice} = session;
+  const {data, role, run, busy, notice} = session;
   return <section className="panel access">
     <div className="trustControls">
       <div className="trustAccount">
-        <h2><LockKeyhole size={18}/>{data ? "Private statement" : "Customer access"}</h2>
+        <h2><LockKeyhole size={18}/>{role==="Customer" ? (data ? "Private statement" : "Customer access") : role+" · Private invoice board"}</h2>
         <p>{data ? (data.local ? "Local PostgreSQL · Stellar Testnet" : "Supabase · Stellar Testnet") :
           "Sign a message in Varial to view your invoices and receipts. No payment is made."}</p>
       </div>
       {data && <button className="link" disabled={busy} onClick={()=>run("refresh")}><RefreshCw size={15}/>Refresh</button>}
       <button className="link" disabled={busy} onClick={()=>run(data ? "lock" : "unlock")}>
-        {data ? "Lock statement" : "Unlock with Varial"}</button>
+        {data ? "Lock statement" : role==="Customer" ? "Unlock with Varial" : "Unlock board with Varial"}</button>
     </div>
     <div role="status">{notice}</div>
     {data?.pending && <><p>Pending payment</p><code>{data.pending}</code></>}
-    {data && <details><summary>Recover a payment by transaction hash</summary>
+    {data && role==="Customer" && <details><summary>Recover a payment by transaction hash</summary>
       <form onSubmit={e => {
         e.preventDefault();
         const hash = String(new FormData(e.currentTarget).get("hash")).trim().toLowerCase();
@@ -163,7 +165,7 @@ export function Receipts({fees}: {fees: Fee[]}) {
         {group.map(f => <div key={f.ref} className="receiptLine">
           <span className="invoiceState" data-state="Paid">Paid</span> <b>{f.ref} · {f.label} · {formatAmount(BigInt(f.units))} USDC</b>
           <p>Refunded {formatAmount(BigInt(f.refunded ?? 0))} · Withdrawn {formatAmount(BigInt(f.withdrawn ?? 0))} · Held {formatAmount(BigInt(f.units)-BigInt(f.refunded ?? 0)-BigInt(f.withdrawn ?? 0))} USDC</p>
-          <code>Route {f.route}</code><code>Transfer {f.transfer}</code><code>Allocation {f.allocation}</code>
+          <code>Route {f.route}</code><code>{f.w}</code><code>Transfer {f.transfer}</code><code>Allocation {f.allocation}</code>
         </div>)}
       </details>;
     })}

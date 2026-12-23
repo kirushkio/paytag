@@ -90,6 +90,7 @@ test(recording ? "Recording 0"+recording+" review keeps prior paid invoices sepa
     await page.getByRole("button",{name:"Refresh"}).click();
     await expect(page.locator(".access").getByText(/Payment verified/)).toBeVisible();
     await expect(page.getByText(/0.00 USDC outstanding/)).toBeVisible();
+    await expect(page.getByText("No open invoices yet. Merchant must register invoices first.")).toBeVisible();
     await expect(page.locator(".receiptLine [data-state=Paid]")).toHaveCount(priorCount+5);
     await expect(page.locator(".receipts details")).toHaveCount(recording+2);
     const latest=page.locator(".receipts details").first();

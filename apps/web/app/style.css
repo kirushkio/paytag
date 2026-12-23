@@ -360,3 +360,44 @@ code { overflow-wrap: anywhere; user-select: all; color: #c4d4fc; }
   .receipts .vaultFigures { margin-inline: 12px; }
   dialog summary small { overflow-wrap: anywhere; }
 }
+
+.editor { padding: 20px 24px; margin: 0 0 18px; }
+.editorHeading, .editorFooter { display: flex; align-items: center; gap: 16px; }
+.editorHeading, .editorFooter { justify-content: space-between; }
+.editor p { font-size: 14px; margin-top: 5px; }
+.editor [role=alert] { color: #ffb89c; }
+.draftForm { display: grid; align-items: end; grid-template-columns: 1.6fr 1fr 1fr auto; gap: 16px; margin: 18px 0; }
+.draftForm label { min-width: 0; color: #cdd8ee; font-size: 14px; }
+.draftForm input {
+  background: #0a1428; border: 1px solid #394a6b; border-radius: 9px; font: inherit;
+  color: white; padding: 10px 12px; width: 100%; min-width: 0; margin-top: 6px; height: 46px;
+}
+.draftForm input:focus { outline: 2px solid #8ca4ff; }
+.addDraft { background: #1b305a; padding: 0 18px; min-height: 46px; color: #d3dfff; }
+.editorFooter { margin: 18px 0; }
+.editorFooter strong { font-size: 22px; }
+.editorFooter div { margin-right: auto; }
+.editorFooter .primary { max-width: 220px; }
+.editorFooter button:disabled, .addDraft:disabled { opacity: .5; cursor: not-allowed; }
+.editor .vaultAddress { border-top: 1px solid var(--border); padding-top: 12px; }
+.liveApp .trustline { margin-bottom: 14px; }
+.liveApp .trustline > details:not([open]) { display: inline-block; margin-right: 16px; }
+@media (max-width:800px) {
+  .editor { padding: 14px; }
+  .draftForm { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+  .draftForm label:first-child, .draftForm button { grid-column: 1/-1; }
+  .editorFooter, .editorHeading { gap: 6px; flex-wrap: wrap; }
+  .editorFooter .primary { max-width: 100%; }
+  .liveApp:has(.action) { padding-bottom: 100px; }
+  .liveApp .action { z-index: 3; }
+}
+@media (max-width:410px) {
+  .draftForm { grid-template-columns: minmax(0,1fr); }
+  .draftForm label { font-size: 16px; }
+}
+.boardLine > span, .titleCell, .titleCell > span, .receiptLine b, .receipts summary span,
+dialog summary span, .breakdown summary span { min-width: 0; overflow-wrap: anywhere; }
+.boardLine strong, .row > strong, dialog summary strong { overflow-wrap: anywhere; }
+@media (max-width: 620px) {
+  .boardLine strong, .row > strong { max-width: 105px; }
+}
