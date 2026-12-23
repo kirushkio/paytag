@@ -1,8 +1,15 @@
 # PayTag Batch
 
-**[Judge Proof — view all 10 paid invoices](https://paytag-su4r.onrender.com/judge-proof)** · [Live app](https://paytag-su4r.onrender.com/) · [GitHub README](https://github.com/kirushkio/paytag#readme)
+**[Open PayTag Batch](https://paytag-su4r.onrender.com/)**
 
-Three verified Stellar Testnet payments settled **14.00 USDC**. All ten demo invoices are paid. **0.00 USDC outstanding.** No Varial installation, authentication, funding or secrets are needed. Render Free may take a minute to wake up.
+- **Try Demo** opens five sample invoices without a wallet. Choose **Select all → Review selection → Pay Demo** to simulate one approval. Inspect each tagged transfer and allocation, then return to the dashboard. Resetting clears only the browser simulation.
+- **Live Wallet App** opens the existing Varial Testnet workflow for the configured merchant and customer. Never share wallet credentials.
+
+Render Free may take a minute to wake up.
+
+## Historical Testnet evidence
+
+[Judge Proof](https://paytag-su4r.onrender.com/judge-proof) is a separate read-only backup. Three verified Stellar Testnet payments settled **14.00 USDC** across ten invoices with **0.00 USDC outstanding**. Simulated receipts never appear here.
 
 ## Verify the batches
 
@@ -33,7 +40,7 @@ Vault contract · `CAXGUYMOAYK6BV3KDXP2Y4J2DQ5JAXZMHBS5Z4JTTB2PPMWOCG6RGZEX`
 
 The [public snapshot](apps/web/app/judge-proof/verified.json) contains only these selected Testnet records and their matching event IDs. It was checked against RPC transaction results, indexed events and vault state. Horizon history may expire. The public page makes no private statement request.
 
-The [private statement](https://paytag-su4r.onrender.com/customer) remains restricted to the configured Customer. These invoices cannot be paid again. Never share wallet credentials. A separate, explicitly labeled sample allows read-only selection practice.
+The [private statement](https://paytag-su4r.onrender.com/customer) remains restricted to the configured Customer. These invoices cannot be paid again. Never share wallet credentials.
 
 [Judge walkthrough](docs/demo.md) · [Gate 1 evidence](docs/gate1.md) · [Private statement](docs/gate2.md) · [Evidence recovery](docs/gate3.md) · [Deployment](docs/deployment.md)
 

@@ -1,6 +1,6 @@
 import {test,expect} from "@playwright/test";
 
-for (const path of ["/","/judge-proof"]) {
+for (const path of ["/judge-proof"]) {
   test("public evidence works without a wallet or JavaScript at "+path, async({browser})=>{
     const page=await browser.newPage({javaScriptEnabled:false,viewport:{width:320,height:800}});
     const requests:string[]=[];
@@ -22,20 +22,11 @@ for (const path of ["/","/judge-proof"]) {
   });
 }
 
-test("homepage explains checkout and links to proof, customer access and playable video", async({page,request})=>{
+test("the homepage offers only the two app modes",async({page})=>{
   await page.goto("/");
   await expect(page.getByRole("heading",{level:1})).toHaveText("PayTag Batch");
-  await expect(page.locator(".pitch")).toHaveText("One checkout. Multiple invoices. Automatic reconciliation on Stellar.");
-  await expect(page.locator(".overview li")).toHaveCount(3);
-  const nav=page.getByRole("navigation",{name:"Explore PayTag"});
-  await expect(nav.getByText("Live Customer Demo")).toHaveAttribute("href","/customer");
-  await expect(nav.getByText("GitHub README")).toHaveAttribute("href","https://github.com/kirushkio/paytag#readme");
-  const video=await nav.getByText("Demo Video").getAttribute("href");
-  const response=await request.get(video!,{headers:{Range:"bytes=0-31"}});
-  expect(response.status()).toBe(206);
-  expect(response.headers()["content-type"]).toContain("video/mp4");
-  expect((await response.body()).toString("ascii")).toContain("ftyp");
-  await nav.getByText("Judge Proof").click();
-  await expect(page.locator("#proof")).toBeInViewport();
-  await expect(page.locator(".proofBatch")).toHaveCount(3);
+  await expect(page.getByRole("link")).toHaveCount(2);
+  await expect(page.getByRole("link",{name:/Try Demo/})).toHaveAttribute("href","/demo");
+  await expect(page.getByRole("link",{name:/Live Wallet App/})).toHaveAttribute("href","/customer");
+  await expect(page.locator("body")).not.toContainText(/Problem|Solution|Judge Proof|GitHub|Demo Video|Ledger/);
 });

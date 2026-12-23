@@ -3,10 +3,11 @@ import { test, expect } from "@playwright/test";
 for (const width of [1280, 768, 390, 320]) {
   test(`select the equal fees separately and together at ${width}px`, async ({page}) => {
     await page.setViewportSize({ width, height: 850 });
-    await page.goto("/customer");
-    await page.getByText("Try a separate read-only sample").click();
+    await page.goto("/demo");
     const review = page.getByRole("button", {name: "Review selection"});
     const total = page.locator(".amount");
+    await expect(total).toContainText("0.00");
+    await page.getByRole("button", { name: "Select all" }).click();
     await expect(total).toContainText("9.50");
     await page.getByRole("button", { name: "Deselect all" }).click();
     await expect(review).toBeDisabled();

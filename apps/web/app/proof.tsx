@@ -9,15 +9,13 @@ const sum = (items: typeof batches[number]["items"]) =>
 const paid = batches.flatMap(batch=>batch.items);
 
 // Fixed public evidence only. No wallet, user session, or database access.
-export default function Proof({intro}: {intro?: React.ReactNode}) {
-  const Heading = intro ? "h2" : "h1";
+export default function Proof() {
   return <>
     <header><div className="wrap bar"><Brand/><span className="network"><i/>Stellar Testnet</span></div></header>
     <main className="wrap proof">
-      {intro}
       <div className="proofHero" id="proof">
         <div><div className="college"><ShieldCheck size={19}/>PUBLIC RECORD · READ ONLY</div>
-          <Heading>Judge Proof</Heading>
+          <h1>Judge Proof</h1>
           <p>All {paid.length} invoices paid in {batches.length} batches. No wallet or sign-in needed.</p>
         </div>
         <div className="proofTotal"><span>Total settled</span><strong>{sum(paid)} USDC</strong>0.00 USDC outstanding</div>
