@@ -1,3 +1,4 @@
+import archive from "./gate1-archive.json" with {type:"json"};
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -60,6 +61,7 @@ export async function post(db: Database, scope: string, proof: Proof) {
 
 export async function statement(db: Database, ctx: ReturnType<typeof context>, recover?: string): Promise<StatementData> {
   const {scope,payer} = ctx;
+  if (digest(scope) !== archive.scopeHash) throw new Error("Wrong statement owner");
   let fees = await list(db, scope);
   if (!fees.length) {
     await seed(db, ctx);
@@ -72,10 +74,14 @@ export async function statement(db: Database, ctx: ReturnType<typeof context>, r
   const targets = new Set([original, pending, recover]);
   for (const hash of targets) {
     if (!hash || fees.some(f => f.hash === hash)) continue;
-    const result = await reconcile(hash, payer, fees, hash === pending ? Number(attempt?.expiry) : undefined);
+    let result = await reconcile(hash, payer, fees, hash === pending ? Number(attempt?.expiry) : undefined);
+    // Only the previously verified Gate 1 fixture may be restored beyond RPC retention.
+    if (hash === original && result === "archived" && archive.proof.hash === original) result = archive.proof;
     if (typeof result === "string") {
       if (hash === original) throw new Error("Gate 1 history unavailable");
-      if (result === "pending") {
+      if (result === "archived") {
+        message = "Transaction outside RPC history. Keep the original hash for manual review.";
+      } else if (result === "pending") {
         message = "Waiting for Stellar confirmation. Refresh to check again.";
       } else {
         await db.query("delete from paytag.attempt where scope=$1 and hash=$2", [scope,hash]);

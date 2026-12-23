@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { VaultSetup } from "./vault-setup";
-import { CustomerPayment } from "./customer-payment";
 import { RefreshCw } from "lucide-react";
 import { TESTNET } from "../../../packages/stellar/src/network";
 import { createTrustline, showToken, status } from "./trustline";
@@ -93,8 +92,6 @@ export default function TrustlinePanel({ wallets, release }: { wallets: Wallets;
     </div>
     <div role="status">{message}</div>
     {state?.pending && <code>{state.pending}</code>}
-    {role === "Customer" && ready && release && <CustomerPayment
-      wallets={wallets} release={release} busy={busy} setBusy={setBusy} />}
     {role === "Merchant" && ready && <VaultSetup
       wallets={wallets} release={release} busy={busy} setBusy={setBusy} />}
     <details>

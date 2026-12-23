@@ -4,7 +4,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build --webpack",
-    "start": "next start"
+    "start": "next start",
+    "db:sync": "node --env-file-if-exists=.env.local --use-env-proxy --use-system-ca server/sync.ts",
+    "test:db": "node --test server/statement.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

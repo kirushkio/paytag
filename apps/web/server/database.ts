@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdirSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import postgres from "postgres";
 
 export type Query = <T extends object = Record<string, unknown>>(text: string, args?: string[]) => Promise<T[]>;
@@ -18,7 +18,9 @@ export async function connect(url?: string, localPath?: string): Promise<Databas
           (parsed.hostname.endsWith(".pooler.supabase.com") && parsed.username === "postgres.wbxgrwezwfszfbcfpfgz"))) {
       throw new Error("Check the PayTag Batch Supabase connection URI.");
     }
-    const db = postgres(url, {ssl: {rejectUnauthorized: true}, prepare: false, max: 3, connect_timeout: 10,
+    // Pin the endpoint and TLS policy even if the copied URI contains query options.
+    parsed.search = "";
+    const db = postgres(parsed.toString(), {ssl: {rejectUnauthorized: true}, prepare: false, max: 3, connect_timeout: 10,
       idle_timeout: 20, onnotice: () => {}});
     const adapt = (sql: Pick<typeof db, "unsafe">): Query =>
       async <T extends object>(text: string, args: string[] = []) => Array.from(await sql.unsafe<T[]>(text, args));
@@ -33,6 +35,7 @@ export async function connect(url?: string, localPath?: string): Promise<Databas
   }
   if (!localPath) throw new Error("Private statement database unavailable.");
   const {PGlite} = await import("@electric-sql/pglite");
+  if (localPath !== "memory://") mkdirSync(dirname(localPath), {recursive:true,mode:0o700});
   const db = new PGlite(localPath);
   await db.exec(schema);
   const adapt = (sql: Pick<typeof db, "query">): Query =>

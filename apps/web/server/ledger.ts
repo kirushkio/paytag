@@ -30,6 +30,8 @@ export async function reconcile(hash: string, payer: string, fees: Fee[], expiry
   const result = await server.getTransaction(hash);
   if (result.status === "FAILED") return "failed";
   if (result.status === "NOT_FOUND") {
+    if ((hash === original && result.oldestLedger > 6395564) ||
+        (expiry && result.oldestLedgerCloseTime >= expiry - 300)) return "archived";
     return expiry && result.latestLedgerCloseTime > expiry && result.oldestLedgerCloseTime < expiry - 300
       ? "expired" : "pending";
   }

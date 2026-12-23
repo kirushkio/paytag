@@ -42,7 +42,7 @@ test("selecting a role builds only its Testnet USDC trustline and respects cance
     await selector.selectOption(role);
     await expect(create).toBeEnabled();
     await create.click();
-    await expect(page.getByRole("status")).toContainText("Signing cancelled");
+    await expect(page.getByRole("region",{name:"USDC trustline"}).getByRole("status")).toContainText("Signing cancelled");
     await expect(create).toBeEnabled();
     const message = messages.at(-1)!;
     expect(message.networkPassphrase).toBe(Networks.TESTNET);
