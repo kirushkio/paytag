@@ -34,6 +34,12 @@ jobs:
       - run: npm run build:vault
       - run: npm run typecheck
       - run: npm test
+      - run: npm run test:db -w @paytag/web
       - run: npm run build
+        # Synthetic public addresses from the local contract fixture.
+        env:
+          TESTNET_CUSTOMER: GACAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAJJHP
+          TESTNET_MERCHANT: GABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEJXA
+          TESTNET_TREASURY: GABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQHGPC
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser

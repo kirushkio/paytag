@@ -211,3 +211,55 @@ code { overflow-wrap: anywhere; user-select: all; color: #c4d4fc; }
   .date { display: block; }
   .head > :first-child { padding: 0; }
 }
+
+.trustline { padding: 12px 24px 6px; margin-bottom: 24px; }
+.trustHeader, .trustControls { display: flex; align-items: center; gap: 18px; }
+.trustHeader { justify-content: space-between; margin-bottom: 8px; }
+.trustControls select {
+  font: inherit;
+  padding: 11px 12px;
+  color: inherit;
+  background: #0c172a;
+  border: 1px solid #4f6488;
+  border-radius: 10px;
+  min-height: 44px;
+}
+.trustAccount { flex: 1; min-width: 0; }
+.trustAccount p, .trustline [role=status] { font-size: 14px; margin-top: 6px; }
+.trustline [role=status] { color: #a8e6ef; }
+.trustline .primary { width: auto; padding-inline: 24px; }
+.trustline details { border: 0; color: var(--accent); font-size: 13px; }
+.trustline summary { display: list-item; min-height: 44px; padding-top: 12px; }
+.trustline details code { margin-bottom: 12px; }
+@media (max-width: 800px) {
+  .trustline { padding: 10px 14px 4px; }
+  .trustControls { align-items: stretch; flex-direction: column; gap: 10px; }
+  .trustHeader { gap: 8px; }
+  .trustHeader button { font-size: 13px; }
+}
+@media print { .trustline { display: none; } }
+.vaultSetup { border-top: 1px solid #293854; margin-top: 14px; padding-top: 16px; }
+.vaultSetup p { font-size: 14px; margin-top: 8px; }
+.vaultSetup code { font-size: 13px; }
+.access { padding: 18px 24px; margin-bottom: 16px; }
+.access h2 { font-size: 16px; }
+.access p, .receipts p { font-size: 14px; margin: 4px 0; overflow-wrap: anywhere; }
+.access [role=status]:not(:empty) { color: #9ce4dd; margin-top: 12px; }
+.access summary { color: var(--accent); min-height: 36px; cursor: pointer; font-size: 14px; }
+.access input { width: 100%; background: #080f21; border: 1px solid var(--border); padding: 10px; border-radius: 8px; }
+.receipts { margin-top: 24px; }
+.receipts details { padding: 12px 24px; }
+.receipts summary { justify-content: space-between; cursor: pointer; gap: 12px; }
+.receipts small { color: #79dfbe; }
+.receiptLine { margin: 14px 0; }
+.receipts details, .access details { border-top: 1px solid var(--border); margin-top: 10px; }
+.fee:has(input:disabled:not(:checked)) { opacity: .65; cursor: default; }
+@media (max-width:640px) {
+  .access, .receipts details { padding: 12px 15px; }
+  .receipts summary { flex-wrap: wrap; }
+}
+@media print {
+  .access { display:none; }
+  .receipts details { break-inside: avoid; }
+  .receipts code { color: black; }
+}

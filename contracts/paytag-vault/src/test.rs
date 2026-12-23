@@ -507,3 +507,143 @@ fn only_remaining_due_is_collectible_after_a_partial_payment() {
         3 * ONE
     );
 }
+
+#[test]
+fn only_owner_can_register_or_cancel_and_cancel_requires_unpaid_current_version() {
+    let f = Fixture::new(ONE);
+    let c = f.client();
+    let drafts = vec![&f.env, f.draft(1), f.draft(2)];
+    f.env.set_auths(&[]);
+    assert!(c.try_register_invoice(&f.draft(1)).is_err());
+    assert!(c.try_register_many(&drafts).is_err());
+    assert!(c.get_invoice(&1).is_none());
+    f.env.mock_all_auths();
+    assert_eq!(c.register_many(&drafts), 2);
+    f.env.set_auths(&[]);
+    assert!(c.try_cancel_invoice(&1, &1).is_err());
+    f.env.mock_all_auths();
+    assert_eq!(c.try_cancel_invoice(&1, &2), Err(Ok(Error::StaleVersion)));
+    assert_eq!(c.cancel_invoice(&1, &1), 2);
+    assert_eq!(c.try_cancel_invoice(&1, &2), Err(Ok(Error::Closed)));
+    assert_eq!(
+        c.try_register_invoice(&f.draft(1)),
+        Err(Ok(Error::InvalidRoute))
+    );
+    c.pay_batch(&f.payer, &f.intent, &200, &vec![&f.env, f.line(2)]);
+    assert_eq!(c.try_cancel_invoice(&2, &2), Err(Ok(Error::Closed)));
+    assert!(!c.get_invoice(&2).unwrap().cancelled);
+    assert_eq!(c.get_managed_held(), ONE);
+}
+
+#[test]
+fn fifth_transfer_failure_rolls_back_four_completed_transfers_and_allocations() {
+    let f = Fixture::new(4 * ONE);
+    let c = f.client();
+    let mut drafts = Vec::new(&f.env);
+    let mut lines = Vec::new(&f.env);
+    for id in 1..=5 {
+        drafts.push_back(f.draft(id));
+        lines.push_back(f.line(id));
+    }
+    assert_eq!(c.register_many(&drafts), 5);
+    assert!(c.try_pay_batch(&f.payer, &f.intent, &200, &lines).is_err());
+    let trace = f.env.host().get_events().unwrap();
+    let reverted: std::vec::Vec<_> = trace
+        .0
+        .iter()
+        .filter(|e| e.failed_call && e.event.type_ == xdr::ContractEventType::Contract)
+        .map(|e| {
+            let xdr::ContractEventBody::V0(body) = &e.event.body;
+            body.topics[0].clone()
+        })
+        .collect();
+    assert_eq!(reverted.len(), 8);
+    for pair in reverted.chunks_exact(2) {
+        assert_eq!(pair[0], xdr::ScVal::Symbol("transfer".try_into().unwrap()));
+        assert_eq!(pair[1], xdr::ScVal::Symbol("allocated".try_into().unwrap()));
+    }
+    assert_eq!(f.balance(&f.payer), 4 * ONE);
+    assert_eq!(c.get_vault_balance(), 0);
+    assert_eq!(c.get_managed_held(), 0);
+    assert!(c.get_batch(&f.intent).is_none());
+    for id in 1..=5 {
+        let inv = c.get_invoice(&id).unwrap();
+        assert_eq!((inv.gross, inv.version), (0, 1));
+        assert!(c.get_payment_allocation(&f.key(id)).is_none());
+    }
+    lines.pop_back();
+    assert_eq!(c.pay_batch(&f.payer, &f.intent, &200, &lines), 4 * ONE);
+    assert_eq!(
+        c.try_pay_batch(&f.payer, &f.intent, &200, &lines),
+        Err(Ok(Error::IntentUsed))
+    );
+}
+
+#[test]
+fn mixed_outflows_conserve_each_allocation_and_never_consume_surplus() {
+    let f = Fixture::new(3 * ONE);
+    let c = f.client();
+    let lines = f.twins();
+    c.pay_batch(&f.payer, &f.intent, &200, &lines);
+    let treasury = c.get_config().treasury;
+    token::Client::new(&f.env, &f.token).transfer(&f.payer, MuxedAddress::new(&f.vault, 1), &ONE);
+    let keys = [f.key(1), f.key(u64::MAX)];
+    let mut refunded = [0i128; 2];
+    let mut withdrawn = [0i128; 2];
+    let mut versions = [1u32; 2];
+    for (step, (i, refund, amount)) in [
+        (0, true, 1),
+        (1, false, ONE / 2),
+        (0, false, ONE - 1),
+        (1, true, ONE / 2),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let key = &keys[i];
+        let action = Id::from_array(&f.env, &[20 + step as u8; 32]);
+        let v = versions[i];
+        f.env.set_auths(&[]);
+        assert!(c.try_refund(key, &action, &amount, &v).is_err());
+        assert!(c.get_action(&action).is_none());
+        f.env.mock_all_auths();
+        let recipient = if refund {
+            c.refund(key, &action, &amount, &v);
+            refunded[i] += amount;
+            &f.payer
+        } else {
+            c.withdraw(key, &action, &amount, &v);
+            withdrawn[i] += amount;
+            &treasury
+        };
+        versions[i] += 1;
+        let record = c.get_action(&action).unwrap();
+        assert_eq!((&record.to, record.units), (recipient, amount));
+        assert_eq!(
+            c.try_withdraw(&keys[1 - i], &action, &1, &versions[1 - i]),
+            Err(Ok(Error::ActionUsed))
+        );
+        let mut held = 0;
+        for j in 0..2 {
+            let a = c.get_payment_allocation(&keys[j]).unwrap();
+            assert_eq!(
+                (a.gross, a.refunded, a.withdrawn, a.version),
+                (ONE, refunded[j], withdrawn[j], versions[j])
+            );
+            let available = ONE - refunded[j] - withdrawn[j];
+            assert_eq!(c.get_available_balance(&keys[j]), available);
+            held += available;
+        }
+        assert_eq!(c.get_managed_held(), held);
+        assert_eq!(c.get_vault_balance(), held + ONE);
+        assert_eq!(f.balance(&f.payer), refunded[0] + refunded[1]);
+        assert_eq!(f.balance(&treasury), withdrawn[0] + withdrawn[1]);
+    }
+    let action = Id::from_array(&f.env, &[44; 32]);
+    assert_eq!(
+        c.try_withdraw(&keys[0], &action, &1, &versions[0]),
+        Err(Ok(Error::InsufficientAvailable))
+    );
+    assert!(c.get_action(&action).is_none());
+    assert_eq!(c.get_vault_balance(), ONE);
+}

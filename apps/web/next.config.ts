@@ -3,7 +3,8 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
-  serverExternalPackages: ["@stellar/stellar-sdk"],
+  serverExternalPackages: ["@stellar/stellar-sdk", "pg", "@electric-sql/pglite"],
+  outputFileTracingExcludes: { "/*": ["./.paytag/**/*", "./.env*", "../../apps/web/.paytag/**/*"] },
   allowedDevOrigins: process.env.CODEX_PREVIEW_HOST ? [process.env.CODEX_PREVIEW_HOST] : [],
   async headers() {
     return [{

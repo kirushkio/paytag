@@ -1,0 +1,31 @@
+# Gate 3 · Evidence processing
+
+The single-vault Testnet worker runs on private statement refresh, before reservation and via `npm run db:sync -w @paytag/web`. Run that command on a scheduler for unattended ingestion. Use the same built release, roles and hosted database as the web service. Keep local PGlite single-process.
+
+## From ledger to receipt
+
+1. Read the first unprocessed ledger from `paytag.checkpoint` or start at deployment ledger 6395435. Check retention, network, WASM and configuration.
+2. Capture a fixed end ledger. Scan the vault in bounded ranges, following RPC event cursors through page boundaries. The ledger boundary is exclusive. A stalled cursor, missing history or duplicate event fails the scan.
+3. Group by transaction hash in ledger order. Retrieve the transaction, recompute its hash and match successful metadata against all indexed vault and Circle events for that transaction. Payments also require exact source authorization, routes, transfer tags, amounts, allocations and batch total.
+4. Store event XDR and IDs in `paytag.evidence`. Commit receipts, allocations, outflows and the next ledger together under a locked checkpoint. A crash before commit replays the range. Already posted receipts must match field for field.
+5. Compare invoice terms, gross, refunds, allocation balances, managed holdings and actual USDC against the vault. A concurrent ledger update may require a fresh scan. Unexpected surplus also pauses checkout for review.
+
+Refunds must return to the original payer. Withdrawals must reach the configured treasury. Action IDs, sequential versions, correct token, destination and remaining value are checked. Outflows never reopen an invoice. This reconciler observes actions and has no signing key.
+
+## Operator recovery
+
+On an evidence failure the range rolls back. A separate update sets `suspended` without advancing the checkpoint. Existing receipts remain readable. Checkout requires successful revalidation. Check RPC health and the last good ledger, then retry sync. Do not advance the cursor manually. For lost history restore a verified backup within retention or replay from a complete archival source before resuming. A fresh database cannot safely start from a lone receipt after the deployment ledger has expired. The demo supports the original five invoices. Unexpected vault operations, including cancellations outside this flow, require review.
+
+Inspect counts from the private database as the operator.
+
+```sql
+select next_ledger, suspended, checked_at from paytag.checkpoint;
+select count(*) from paytag.evidence;
+select count(*),sum(total) from paytag.receipt;
+select count(*),sum(units) from paytag.allocation;
+select kind,count(*),sum(units) from paytag.outflow group by kind;
+```
+
+At the original demo state expect 10 events, one receipt and two allocations totaling 20000000 units in each projection. No live outflows are required. The database suite tests split pages, replay after restart, conflicting data, lost history, missing transfers, wrong destination, overdraw and recovery.
+
+After ledger 6400645 the original statement has 17 events, two receipts and five allocations totaling 95000000 units. Recording 01 adds five registration events before checkout and eleven payment events if paid as a single batch. A clean replay can encounter registration and payment in one checkpoint window. It validates the payment against the manifest and commits registration before the allocation foreign keys. It never resets the previous checkpoint.

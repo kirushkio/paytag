@@ -71,7 +71,7 @@ export function verifyBatchEvents(
   const from = Address.fromString(payer).toScVal();
   const to = Address.fromString(vault).toScVal();
   const schema = sc.scvU32(1);
-  const intent = sc.scvBytes(Buffer.from(intentHex, "hex"));
+  const intent = sc.scvBytes(Uint8Array.from(intentHex.match(/../g)!, octet => parseInt(octet, 16)));
   const i128 = (value: bigint) => nativeToScVal(value, { type: "i128" });
   const total = totalPayment(lines.map(line => line.units));
 
