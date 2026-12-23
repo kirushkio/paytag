@@ -1,3 +1,5 @@
+import {Client} from "pg";
+import {X509Certificate} from "node:crypto";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {hostedOptions} from "./database.ts";
@@ -9,13 +11,19 @@ const canary="SYNTHETIC_MARKER@:/?#%";
 const uri="postgresql://"+user+":"+encodeURIComponent(canary)+"@"+host+":5432/postgres";
 
 test("Supabase session pooler pins verified TLS and decodes the password exactly once",()=>{
-  const opts=hostedOptions(uri+"?sslmode=require&host=ignored");
+  const opts=hostedOptions(uri+"?sslmode=require&sslrootcert=/missing.crt&host=ignored");
   assert.equal(opts.host,host);
-  assert.equal(opts.username,user);
+  assert.equal(opts.user,user);
   assert.equal(opts.password,canary);
   assert.equal(opts.port,5432);
-  assert.equal(opts.prepare,false);
-  assert.deepEqual(opts.ssl,{rejectUnauthorized:true,servername:host});
+  assert.ok(!("connectionString" in opts));
+  const client = new Client(opts);
+  assert.deepEqual(client.ssl, opts.ssl);
+  assert.equal(opts.ssl.rejectUnauthorized, true);
+  assert.equal(opts.ssl.servername, host);
+  const cert = new X509Certificate(opts.ssl.ca[0]);
+  assert.ok(cert.ca && cert.verify(cert.publicKey));
+  assert.equal(cert.fingerprint256, "80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA");
   assert.throws(()=>hostedOptions(uri.replace(":5432",":6543")),/PAYTAG_MODE/);
   assert.throws(()=>hostedOptions(uri+"?sslmode=disable"),/PAYTAG_MODE/);
   assert.throws(()=>hostedOptions(uri.replace(user,"postgres")),/PAYTAG_PROJECT/);

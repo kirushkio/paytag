@@ -1,7 +1,8 @@
 import {StartupFailure, safeFailure} from "./diagnostics.ts";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import postgres from "postgres";
+import { Pool, type PoolClient } from "pg";
+import { rootCertificates } from "node:tls";
 
 export type Query = <T extends object = Record<string, unknown>>(text: string, args?: string[]) => Promise<T[]>;
 export type Database = {
@@ -25,10 +26,16 @@ export function hostedOptions(url:string) {
   if ((parsed.port && parsed.port !== "5432") || parsed.searchParams.get("sslmode")==="disable") {
     throw new StartupFailure("MODE");
   }
-  // Pass explicit fields. Never let URI options override verified TLS or connection settings.
-  return {host:parsed.hostname,port:5432,username:parsed.username,password:decodeURIComponent(parsed.password),
-    database:"postgres",ssl:{rejectUnauthorized:true,servername:parsed.hostname},prepare:false,
-    max:3,connect_timeout:10,idle_timeout:20,onnotice:()=>{}};
+  // Discard all URL options including sslmode and sslrootcert. pg never receives a URI.
+  parsed.search = "";
+  const ca = readFileSync(resolve(process.cwd(), "server/prod-ca-2021.crt"), "utf8");
+  return {
+    host: parsed.hostname, port: 5432, user: parsed.username,
+    password: decodeURIComponent(parsed.password), database: "postgres",
+    // Pooler endpoints may also present a publicly issued certificate.
+    ssl: { ca: [ca, ...rootCertificates], rejectUnauthorized: true, servername: parsed.hostname },
+    max: 3, connectionTimeoutMillis: 10000, idleTimeoutMillis: 20000,
+  };
 }
 
 export async function connect(url?: string, localPath?: string): Promise<Database> {
@@ -36,20 +43,34 @@ export async function connect(url?: string, localPath?: string): Promise<Databas
   try { schema = readFileSync(resolve(process.cwd(), "server/schema.sql"), "utf8"); }
   catch { throw new StartupFailure("SCHEMA"); }
   if (url) {
-    const db = postgres(hostedOptions(url));
-    const adapt = (sql: Pick<typeof db, "unsafe">): Query =>
-      async <T extends object>(text: string, args: string[] = []) => Array.from(await sql.unsafe<T[]>(text, args));
+    const db = new Pool(hostedOptions(url));
+    db.on("error", error => console.error(safeFailure("CONNECT", error).message));
+    const adapt = (sql: Pool | PoolClient): Query =>
+      async <T extends object>(text: string, args: string[] = []) =>
+        (await sql.query(text, args)).rows as T[];
+    const atomic = async <T>(work: (query: Query) => Promise<T>): Promise<T> => {
+      const client = await db.connect();
+      let discard = false;
+      try {
+        await client.query("BEGIN");
+        const result = await work(adapt(client));
+        await client.query("COMMIT");
+        return result;
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch { discard = true; }
+        throw error;
+      } finally { client.release(discard); }
+    };
     let connected = false;
     try {
-      await db.unsafe("select 1");
+      await db.query("select 1");
       connected = true;
-      await db.begin(async sql => {
-        await sql.unsafe("select pg_advisory_xact_lock(684023)");
-        await sql.unsafe(schema).simple();
+      await atomic(async query => {
+        await query("select pg_advisory_xact_lock(684023)");
+        await query(schema);
       });
     } catch (e) { await db.end(); throw safeFailure(connected ? "SCHEMA":"CONNECT",e); }
-    return {query: adapt(db), atomic: async work => await db.begin(sql => work(adapt(sql))) as Awaited<ReturnType<typeof work>>,
-      close: () => db.end()};
+    return {query: adapt(db), atomic, close: () => db.end()};
   }
   if (!localPath) throw new Error("Private statement database unavailable.");
   const {PGlite} = await import("@electric-sql/pglite");

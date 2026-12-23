@@ -32,10 +32,10 @@ In Render select **Logs**, search for `[PAYTAG_` and use the first failure after
 | URI / PROJECT / MODE | Use Supabase Connect → Session pooler. Use port 5432, database postgres and the project-specific username. Paste the URI alone without surrounding quotes. Percent-encode the password once. Do not use transaction port 6543. |
 | CONNECT_AUTH | Recheck the database user's password and username in the hosting secret field. |
 | CONNECT_HOST / CONNECT_NETWORK / CONNECT_TIMEOUT | Check the current Session pooler host, project availability and whether Supabase network restrictions allow the Render service's outbound addresses. |
-| CONNECT_TLS | Verify the hostname and trust chain. If the issuer is untrusted, obtain the correct CA from Supabase, add it in Render as a secret file named supabase-ca.crt and set NODE_EXTRA_CA_CERTS=/etc/secrets/supabase-ca.crt. Do not disable certificate verification. |
+| CONNECT_TLS | Verify the session pooler hostname and chain. Sync and runtime load the [Supabase Root 2021 CA](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) from apps/web/server alongside Node public roots. Renew before April 26, 2031. No Render certificate variable required. |
 | SCHEMA_PRIVILEGE | Confirm the database role can create the private schema, tables and RLS policies. |
 | WASM / VAULT | Check the root, build command and three public role values, then rebuild. |
 | HEALTH / CONTRACT / PAGES / PROOF / GAP / AUDIT | Check Testnet RPC health, retained ledgers, contract state and [recovery procedures](gate3.md) before retrying. |
 | PROJECTION / SYNC | Review receipt consistency and checkpoint status. Preserve existing data. |
 
-The driver pins certificate and hostname verification, sets SNI, and disables prepared statements. No PGSSLMODE or sslmode override is required. Never set NODE_TLS_REJECT_UNAUTHORIZED=0.
+The driver pins certificate and hostname verification, sets SNI, and uses unnamed queries. Only explicit connection fields reach pg, so URI options such as sslmode and sslrootcert cannot replace the TLS configuration. No PGSSLMODE or sslmode override is required. Never set NODE_TLS_REJECT_UNAUTHORIZED=0.
