@@ -64,6 +64,8 @@ export async function POST(request: NextRequest) {
       and kind='session' and expires>now()`,args);
     if (!valid.length) return denied();
     if (body.action === "reserve") {
+      const {ingest} = await import("../../../server/ingest");
+      if (!await ingest(db,ctx)) return json({error:"Evidence incomplete. Checkout paused."},409);
       // Persist only the unsigned hash, before the browser broadcasts anything.
       const tx = new Transaction(body.unsigned, TESTNET.passphrase);
       const call = decode(tx, payer, await list(db, scope));
@@ -72,7 +74,7 @@ export async function POST(request: NextRequest) {
       if (tx.signatures.length || expiry <= now || Number(call.until) > now+300) return json({error:"Quote expired."},409);
       const hash = Buffer.from(tx.hash()).toString("hex");
       const saved = await query(`insert into paytag.attempt(scope,hash,until_epoch)
-        values($1,$2,$3) on conflict(scope) do nothing returning hash`,[scope,hash,String(expiry)]);
+        select $1,$2,$3 from paytag.checkpoint where scope=$1 and not suspended on conflict(scope) do nothing returning hash`,[scope,hash,String(expiry)]);
       return saved.length ? json({hash}) : json({error:"Refresh to check the pending payment."},409);
     }
     if (body.action === "read" && (!body.hash || hex.test(body.hash))) {

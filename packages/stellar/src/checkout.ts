@@ -8,8 +8,8 @@ import { TESTNET } from "./network.ts";
 
 export const liveLimit = 2;
 export type Fee = {route: string; label: string; units: string; ref: string; due: string; w: string;
-  hash?: string; transfer?: string; allocation?: string; ledger?: number; paid?: string; batch?: string};
-export type StatementData = {fees: Fee[]; pending?: string; local: boolean; message?: string};
+  refunded?: string; withdrawn?: string; hash?: string; transfer?: string; allocation?: string; ledger?: number; paid?: string; batch?: string};
+export type StatementData = {suspended?: boolean; fees: Fee[]; pending?: string; local: boolean; message?: string};
 
 export function payment(payer: string, rows: Fee[], intentHex: string, until: bigint) {
   if (!rows.length || rows.length > liveLimit || rows.some(row => row.hash || Date.parse(row.due) <= Number(until) * 1000)) {

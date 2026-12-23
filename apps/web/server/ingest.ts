@@ -1,0 +1,178 @@
+import assert from "node:assert/strict";
+import {rpc,scValToNative,StrKey,Transaction,xdr} from "@stellar/stellar-sdk";
+import {gateVault} from "../../../packages/stellar/src/gate-payment.ts";
+import {TESTNET} from "../../../packages/stellar/src/network.ts";
+import {inspectVault, read} from "../../../packages/stellar/src/deployment.ts";
+import {invoices} from "../../../packages/stellar/src/registration.ts";
+import type {Database,Query} from "./database.ts";
+import {collect} from "./pages.ts";
+import {reconcile} from "./ledger.ts";
+import {context,list,post} from "./statement.ts";
+
+type Context = ReturnType<typeof context>;
+const server = new rpc.Server(TESTNET.rpc,{timeout:20000});
+const first = 6395435;
+const hex = (bytes:Uint8Array) => Buffer.from(bytes).toString("hex");
+const native = (v:xdr.ScVal) => scValToNative(v);
+const topics = (e:xdr.ContractEvent) => e.body.v0.topics.map(native);
+const emitter = (e:xdr.ContractEvent) => StrKey.encodeContract(e.contractId!.value);
+
+export async function applyOutflow(q:Query,scope:string, hash:string,ledger:number,
+  events:xdr.ContractEvent[],payer:string,treasury:string) {
+  assert.equal(events.length,2);
+  const [transfer,event]=events as [xdr.ContractEvent,xdr.ContractEvent];
+  assert.equal(emitter(transfer),TESTNET.token);
+  assert.equal(emitter(event),gateVault);
+  const [kind,schema,action] = topics(event);
+  assert.ok(kind==="refunded" || kind==="withdrawn");
+  assert.equal(schema,1);
+  assert.equal(action.length,32);
+  const data=native(event.body.v0.data);
+  const route=String(data.key.id);
+  const destination=kind==="refunded" ? payer : treasury;
+  assert.equal(data.to,destination);
+  assert.deepEqual(topics(transfer),["transfer",gateVault,destination,"USDC:"+TESTNET.issuer]);
+  const amount=native(transfer.body.v0.data);
+  if (typeof amount==="bigint") assert.equal(amount,data.units);
+  else assert.deepEqual(amount,{amount:data.units});
+  const [row]=await q<{intent:string; available:string; version:number; refunds:number}>(`
+    select r.intent,(a.units-coalesce(sum(o.units),0))::text as available,
+      count(o.action)::int+2 as version,(count(o.action) filter(where o.kind='refunded'))::int as refunds
+    from paytag.allocation a join paytag.receipt r using(scope,hash)
+    left join paytag.outflow o on a.scope=o.scope and a.route=o.route
+    where a.scope=$1 and a.route=$2 group by r.intent,a.units`,[scope,route]);
+  assert.ok(row && row.intent===hex(data.key.intent));
+  assert.equal(data.allocation_version,row.version);
+  if(kind==="refunded") assert.equal(data.invoice_version,3+row.refunds);
+  assert.ok(typeof data.units==="bigint" && data.units>0n && data.units<=BigInt(row.available));
+  await q("insert into paytag.outflow values($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+    [scope,hex(action),hash,route,kind,String(data.units),String(row.version),destination,String(ledger)]);
+}
+
+// A range and its financial effects commit together. No page is a commit boundary.
+export async function advance(db:Database,scope:string,start:number,end:number,work:(q:Query)=>Promise<void>) {
+  await db.atomic(async q=>{
+    const [state]=await q("select next_ledger from paytag.checkpoint where scope=$1 for update",[scope]);
+    assert.equal(state?.next_ledger,start);
+    await work(q);
+    await q("update paytag.checkpoint set next_ledger=$2, suspended=false, checked_at=now() where scope=$1",
+      [scope,String(end)]);
+  }).catch(async error=>{
+    await db.query("update paytag.checkpoint set suspended=true where scope=$1 and next_ledger=$2",[scope,String(start)]);
+    throw error;
+  });
+}
+
+async function verifyGroup(group:rpc.Api.EventResponse[],ctx:Context,db:Database) {
+  const {txHash:hash,ledger,transactionIndex}=group[0]!;
+  const result=await server.getTransaction(hash);
+  assert.equal(result.status,"SUCCESS");
+  assert.equal(result.ledger,ledger);
+  assert.equal(result.applicationOrder,transactionIndex);
+  const tx=new Transaction(result.envelopeXdr.toXdr("base64"),TESTNET.passphrase);
+  assert.equal(hex(tx.hash()),hash);
+  const events=result.events.contractEventsXdr.flat().filter(e=>e.type.name==="contract");
+  const vaultEvents=events.filter(e=>emitter(e)===gateVault);
+  assert.equal(vaultEvents.length,group.length);
+  const kind=topics(vaultEvents.at(-1)!)[0];
+  const indexed=(await collect(server,ledger,ledger+1,[gateVault,TESTNET.token])).filter(e=>e.txHash===hash);
+  assert.equal(indexed.length,events.length);
+  assert.deepEqual(indexed.filter(e=>e.contractId?.contractId()===gateVault).map(e=>e.id),group.map(e=>e.id));
+  const records=events.map((event,i)=>{
+    const e=indexed[i]!;
+    assert.equal(e.contractId!.contractId(),emitter(event));
+    assert.equal(e.transactionIndex,transactionIndex);
+    assert.ok(event.body.v0.equals(new xdr.ContractEventV0({topics:e.topic,data:e.value})));
+    return [ctx.scope,e.id,String(ledger),hash,event.toXdr("base64")];
+  });
+  const fees=await list(db,ctx.scope);
+  const proof=kind==="batch_paid" ? await reconcile(hash,ctx.payer,fees.map(f=>({...f,hash:undefined}))) : null;
+  return async (q:Query)=>{
+    for(const record of records) await q("insert into paytag.evidence values($1,$2,$3,$4,$5)",record);
+    if (kind==="batch_paid") {
+      assert.ok(proof && typeof proof!=="string");
+      await post({...db,atomic:work=>work(q)},ctx.scope,proof);
+    } else if(kind==="registered") {
+      assert.equal(tx.source,ctx.plan.merchant);
+      for(const event of events) {
+        const [name,schema,id]=topics(event);
+        const draft=invoices(ctx.plan).find(f=>f.id===id);
+        assert.ok(name==="registered" && schema===1 && draft);
+        assert.deepEqual(native(event.body.v0.data),{terms:native(draft.terms),version:1});
+      }
+    } else {
+      assert.equal(tx.source,ctx.plan.merchant);
+      await applyOutflow(q,ctx.scope,hash,ledger,events,ctx.payer,ctx.plan.treasury);
+    }
+  };
+}
+
+async function audit(q:Query,ctx:Context) {
+  const missing = await q(`select r.hash from paytag.receipt r
+    left join paytag.evidence b on b.event_id=r.batch_event and b.scope=r.scope and b.hash=r.hash
+    left join paytag.allocation a on a.scope=r.scope and a.hash=r.hash
+    left join paytag.evidence t on t.event_id=a.transfer_event and t.scope=r.scope and t.hash=r.hash
+    left join paytag.evidence v on v.event_id=a.allocation_event and v.scope=r.scope and v.hash=r.hash
+    where r.scope=$1 and (b.event_id is null or t.event_id is null or v.event_id is null)`,[ctx.scope]);
+  assert.equal(missing.length,0);
+  const rows=await q<{route:string; intent:string; units:string; refunded:string; withdrawn:string}>(`
+    select a.route,r.intent,a.units::text,
+      coalesce(sum(o.units) filter(where o.kind='refunded'),0)::text refunded,
+      coalesce(sum(o.units) filter(where o.kind='withdrawn'),0)::text withdrawn
+    from paytag.allocation a join paytag.receipt r using(scope,hash)
+    left join paytag.outflow o on a.scope=o.scope and a.route=o.route
+    where a.scope=$1 group by a.route,r.intent,a.units`,[ctx.scope]);
+  const get=async (name:string,...args:xdr.ScVal[])=>native(await read(server,ctx.plan,ctx.plan.vault.call(name,...args)));
+  const held=rows.reduce((n,r)=>n+BigInt(r.units)-BigInt(r.refunded)-BigInt(r.withdrawn),0n);
+  const [managed,balance]=await Promise.all([get("get_managed_held"),get("get_vault_balance")]);
+  assert.equal(managed,held);
+  assert.equal(balance,held);
+  await Promise.all(invoices(ctx.plan).map(async item=>{
+    const row=rows.find(r=>r.route===String(item.id));
+    const id=xdr.ScVal.scvU64(item.id);
+    const invoice=await get("get_invoice",id);
+    assert.deepEqual(invoice.terms,native(item.terms));
+    assert.equal(invoice.cancelled,false);
+    assert.equal(invoice.gross,BigInt(row?.units??0));
+    assert.equal(invoice.refunded,BigInt(row?.refunded??0));
+    if (!row) return;
+    const key=xdr.ScVal.scvMap([new xdr.ScMapEntry({key:xdr.ScVal.scvSymbol("id"),val:id}),
+      new xdr.ScMapEntry({key:xdr.ScVal.scvSymbol("intent"),val:xdr.ScVal.scvBytes(Buffer.from(row.intent,"hex"))})]);
+    const a=await get("get_payment_allocation",key);
+    assert.equal(a.payer,ctx.payer);
+    assert.deepEqual([a.gross,a.refunded,a.withdrawn],[BigInt(row.units),BigInt(row.refunded),BigInt(row.withdrawn)]);
+  }));
+}
+
+export async function ingest(db:Database,ctx:Context) {
+  const {scope,plan}=ctx;
+  await db.query("insert into paytag.checkpoint(scope,next_ledger) values($1,$2) on conflict do nothing",[scope,String(first)]);
+  const [state]=await db.query<{next_ledger:number}>("select next_ledger from paytag.checkpoint where scope=$1",[scope]);
+  const start=state!.next_ledger;
+  try {
+    const health=await server.getHealth();
+    assert.equal(health.status,"healthy");
+    assert.ok(start>=health.oldestLedger && start<=health.latestLedger+1,"Retention gap or reset");
+    assert.equal(await inspectVault(server,plan),"verified");
+    const end=health.latestLedger+1;
+    const groups=new Map<string,rpc.Api.EventResponse[]>();
+    for(let i=start;i<end;i+=9000) {
+      for(const event of await collect(server,i,Math.min(end,i+9000),[gateVault])) {
+        if(!groups.has(event.txHash)) groups.set(event.txHash,[]);
+        groups.get(event.txHash)!.push(event);
+      }
+    }
+    if(start===first) assert.ok(groups.has("9ea8a36d689e7da90ab2e7e7d2af1a6f709171153225a953e8d94316e92e5bf7"));
+    if(start<=6395564 && end>6395564) assert.ok(groups.has("9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d"));
+    const writes: Array<(q:Query)=>Promise<void>>=[];
+    for(const group of groups.values()) writes.push(await verifyGroup(group,ctx,db));
+    await advance(db,scope,start,end,async q=>{
+      for(const write of writes) await write(q);
+      await audit(q,ctx);
+    });
+    return true;
+  } catch {
+    await db.query("update paytag.checkpoint set suspended=true where scope=$1 and next_ledger=$2",[scope,String(start)]);
+    return false;
+  }
+}

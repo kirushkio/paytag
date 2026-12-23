@@ -1,3 +1,4 @@
+import {collect} from "./pages.ts";
 import assert from "node:assert/strict";
 import { Transaction, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { TESTNET } from "../../../packages/stellar/src/network.ts";
@@ -41,9 +42,8 @@ export async function reconcile(hash: string, payer: string, fees: Fee[], expiry
   const total = totalPayment(call.lines.map(l => l.units));
   assert.equal(scValToNative(result.returnValue!), total);
   const events = result.events.contractEventsXdr.flat().filter(e => e.type.name === "contract");
-  const indexed = await server.getEvents({startLedger: result.ledger, endLedger: result.ledger + 1,
-    filters: [{type: "contract", contractIds: [TESTNET.token, gateVault]}], limit: 1000});
-  const matches = indexed.events.filter(e => e.txHash === hash);
+  const indexed = await collect(server,result.ledger,result.ledger+1,[TESTNET.token,gateVault]);
+  const matches = indexed.filter(e => e.txHash === hash);
   assert.equal(matches.length, events.length);
   const evidence = events.map((event, i) => {
     const entry = matches[i]!;

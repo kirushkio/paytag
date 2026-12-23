@@ -51,3 +51,24 @@ alter table paytag.attempt enable row level security;
 alter table paytag.receipt enable row level security;
 alter table paytag.allocation enable row level security;
 revoke all on all tables in schema paytag from public;
+
+create table if not exists paytag.checkpoint (
+ scope text primary key, next_ledger integer not null,
+ suspended boolean not null default true, checked_at timestamptz
+);
+create table if not exists paytag.evidence (
+ scope text not null, event_id text primary key, ledger integer not null,
+ hash text not null, body text not null
+);
+create table if not exists paytag.outflow (
+ scope text not null, action text not null, hash text not null unique,
+ route text not null, kind text not null check(kind in ('refunded','withdrawn')),
+ units bigint not null check(units > 0), version integer not null,
+ destination text not null, ledger integer not null,
+ primary key(scope,action), unique(scope,route,version),
+ foreign key(scope,route) references paytag.allocation(scope,route)
+);
+alter table paytag.checkpoint enable row level security;
+alter table paytag.evidence enable row level security;
+alter table paytag.outflow enable row level security;
+revoke all on all tables in schema paytag from public;

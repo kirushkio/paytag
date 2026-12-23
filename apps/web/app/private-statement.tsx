@@ -63,7 +63,7 @@ export function usePrivateStatement(address: string, reset: () => void) {
         await api("unlock",{signature});
       }
       if (action === "pay") {
-        if (!data || locked || data.pending) throw new Error("Refresh to check the previous payment.");
+        if (!data || locked || data.suspended || data.pending) throw new Error("Refresh to check the previous payment.");
         setNotice("Simulating the selected invoices…");
         const wallet = await checkWallet(address, true);
         const {tx, server} = await prepareCheckout(address,rows);
@@ -104,7 +104,7 @@ export function usePrivateStatement(address: string, reset: () => void) {
       setBusy(false);
     }
   }
-  return {data,busy,notice,run,blocked: busy || locked || !!data?.pending};
+  return {data,busy,notice,run,blocked: busy || locked || !!data?.suspended || !!data?.pending};
 }
 
 export function Access({session}: {session: ReturnType<typeof usePrivateStatement>}) {
@@ -153,6 +153,7 @@ export function Receipts({fees}: {fees: Fee[]}) {
         <a href={"https://horizon-testnet.stellar.org/transactions/"+hash} target="_blank" rel="noreferrer"><code>{hash}</code></a>
         {group.map(f => <div key={f.ref} className="receiptLine">
           <b>{f.ref} · {f.label} · {formatAmount(BigInt(f.units))} USDC</b>
+          <p>Refunded {formatAmount(BigInt(f.refunded ?? 0))} · Withdrawn {formatAmount(BigInt(f.withdrawn ?? 0))} · Held {formatAmount(BigInt(f.units)-BigInt(f.refunded ?? 0)-BigInt(f.withdrawn ?? 0))} USDC</p>
           <code>Route {f.route}</code><code>Transfer {f.transfer}</code><code>Allocation {f.allocation}</code>
         </div>)}
       </details>;

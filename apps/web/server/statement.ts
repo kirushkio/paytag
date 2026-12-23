@@ -8,7 +8,7 @@ import { invoices, due } from "../../../packages/stellar/src/registration.ts";
 import { encodeRoute } from "../../../packages/stellar/src/routes.ts";
 import type { Fee, StatementData } from "../../../packages/stellar/src/checkout.ts";
 import type { Database } from "./database.ts";
-import { original, reconcile } from "./ledger.ts";
+import { reconcile } from "./ledger.ts";
 
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 export const nonce = () => randomBytes(32).toString("hex");
@@ -34,7 +34,9 @@ export async function seed(db: Database, {scope, plan}: ReturnType<typeof contex
 
 export async function list(db: Database, scope: string): Promise<Fee[]> {
   const rows = await db.query<Fee>(`select i.route,i.ref,i.label,i.units::text,i.due,a.hash,
-      a.transfer_event as transfer,a.allocation_event as allocation,r.ledger,r.paid_at as paid,r.batch_event as batch
+      a.transfer_event as transfer,a.allocation_event as allocation,r.ledger,r.paid_at as paid,r.batch_event as batch,
+      coalesce((select sum(units) from paytag.outflow o where o.scope=i.scope and o.route=i.route and o.kind='refunded'),0)::text refunded,
+      coalesce((select sum(units) from paytag.outflow o where o.scope=i.scope and o.route=i.route and o.kind='withdrawn'),0)::text withdrawn
     from paytag.invoice i left join paytag.allocation a using(scope,route)
     left join paytag.receipt r on r.scope=a.scope and r.hash=a.hash
     where i.scope=$1 order by i.ref`, [scope]);
@@ -84,18 +86,20 @@ export async function statement(db: Database, ctx: ReturnType<typeof context>, r
     await seed(db, ctx);
     fees = await list(db, scope);
   }
+  const {ingest} = await import("./ingest.ts");
+  const healthy = await ingest(db,ctx);
+  fees = await list(db,scope);
   const [attempt] = await db.query<{hash:string; expiry:string}>(
     "select hash,until_epoch::text as expiry from paytag.attempt where scope=$1", [scope]);
   let pending: string | undefined = attempt?.hash;
   let message: string | undefined;
-  const targets = new Set([original, pending, recover]);
+  if (!healthy) return {fees,pending,suspended:true,local:!process.env.DATABASE_URL,
+    message:"Verification incomplete. Checkout paused until a successful refresh."};
+  const targets = new Set([pending, recover]);
   for (const hash of targets) {
     if (!hash || fees.some(f => f.hash === hash)) continue;
-    let result = await reconcile(hash, payer, fees, hash === pending ? Number(attempt?.expiry) : undefined);
-    // Only the previously verified Gate 1 fixture may be restored beyond RPC retention.
-    if (hash === original && result === "archived" && archive.proof.hash === original) result = archive.proof;
+    const result = await reconcile(hash, payer, fees, hash === pending ? Number(attempt?.expiry) : undefined);
     if (typeof result === "string") {
-      if (hash === original) throw new Error("Gate 1 history unavailable");
       if (result === "archived") {
         message = "Transaction outside RPC history. Keep the original hash for manual review.";
       } else if (result === "pending") {
@@ -106,9 +110,8 @@ export async function statement(db: Database, ctx: ReturnType<typeof context>, r
         message = "The transaction failed or expired. No receipt issued.";
       }
     } else {
-      await post(db, scope, result);
-      if (hash === pending) pending = undefined;
-      fees = await list(db, scope);
+      // Only the ordered ingestion path may publish receipts.
+      message = "Transaction found. Refresh to confirm the next ledger.";
     }
   }
   return {fees,pending,local: !process.env.DATABASE_URL,message};

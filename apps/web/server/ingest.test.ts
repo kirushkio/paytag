@@ -1,0 +1,71 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {Address, nativeToScVal, rpc, xdr} from "@stellar/stellar-sdk";
+import {connect} from "./database.ts";
+import {collect} from "./pages.ts";
+import {advance,applyOutflow} from "./ingest.ts";
+import {post,list} from "./statement.ts";
+import archive from "./gate1-archive.json" with {type:"json"};
+import {TESTNET} from "../../../packages/stellar/src/network.ts";
+import {gateVault} from "../../../packages/stellar/src/gate-payment.ts";
+
+test("split ledger pages stop at the exclusive end and reject missing retention or stalled cursors",async()=>{
+  const ids=archive.proof.pairs.flatMap(p=>[p.transferEvent,p.allocationEvent]).concat(archive.proof.batch);
+  const pages=ids.map(id=>({cursor:id,events:[{id,ledger:6395564,txHash:archive.proof.hash}]}));
+  pages.push({cursor:"0027468742514442239-4294967295",events:[]});
+  let index=0;
+  const source={getEvents:async()=>({oldestLedger:1,latestLedger:6400000,...pages[index++]})} as unknown as rpc.Server;
+  const result=await collect(source,6395564,6395565,[gateVault],1);
+  assert.deepEqual(result.map(e=>e.id),ids);
+  const stuck={getEvents:async()=>({oldestLedger:1,latestLedger:6400000,...pages[0]})} as unknown as rpc.Server;
+  await assert.rejects(collect(stuck,6395564,6395565,[gateVault]),/Stalled/);
+  await assert.rejects(collect(stuck,0,1,[gateVault]),/Retention/);
+});
+
+const sc=xdr.ScVal;
+const address=(id:string)=>Address.fromString(id).toScVal();
+const amount=(units:bigint)=>nativeToScVal(units,{type:"i128"});
+function map(fields:Record<string,xdr.ScVal>){
+  return sc.scvMap(Object.entries(fields).map(([key,val])=>new xdr.ScMapEntry({key:sc.scvSymbol(key),val})));
+}
+function event(contract:string,topics:xdr.ScVal[],data:xdr.ScVal){
+  return new xdr.ContractEvent({ext:xdr.ExtensionPoint.v0(),contractId:new xdr.ContractId(Address.fromString(contract).toBuffer()),
+    type:xdr.ContractEventType.contract,body:xdr.ContractEventBody.v0(new xdr.ContractEventV0({topics,data}))});
+}
+const payer="GACAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAJJHP";
+const treasury="GABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQHGPC";
+function outflow(kind:string,to:string,version:number,units:bigint){
+  const key=map({id:sc.scvU64(BigInt(archive.proof.pairs[0]!.route)),intent:sc.scvBytes(Buffer.from(archive.proof.intent,"hex"))});
+  return [
+    event(TESTNET.token,[sc.scvSymbol("transfer"),address(gateVault),address(to),sc.scvString("USDC:"+TESTNET.issuer)],amount(units)),
+    event(gateVault,[sc.scvSymbol(kind),sc.scvU32(1),sc.scvBytes(Buffer.alloc(32,version))],
+      map({allocation_version:sc.scvU32(version),...(kind==="refunded"?{invoice_version:sc.scvU32(3)}:{}),
+        key,to:address(to),units:amount(units)}))
+  ];
+}
+
+test("rollback preserves checkpoint on missing or invalid outflows, then reconciles both destinations",async()=>{
+  const db=await connect(undefined,"memory://");
+  try {
+    const scope="fixture";
+    for(const p of archive.proof.pairs) await db.query("insert into paytag.invoice values($1,$2,$2,'Test',$3,now())",[scope,p.route,p.units]);
+    await post(db,scope,archive.proof);
+    await db.query("insert into paytag.checkpoint(scope,next_ledger,suspended) values($1,10,false)",[scope]);
+    const run=(events:xdr.ContractEvent[])=>advance(db,scope,10,11,async q=>{
+      await applyOutflow(q,scope,"refund",10,outflow("refunded",payer,2,4000000n),payer,treasury);
+      await applyOutflow(q,scope,"withdraw",10,events,payer,treasury);
+    });
+    await assert.rejects(run([]));
+    await assert.rejects(run(outflow("withdrawn",payer,3,6000000n)));
+    await assert.rejects(run(outflow("withdrawn",treasury,3,6000001n)));
+    assert.equal((await db.query("select * from paytag.outflow")).length,0);
+    assert.equal((await db.query("select next_ledger from paytag.checkpoint"))[0]!.next_ledger,10);
+    assert.equal((await db.query("select suspended from paytag.checkpoint"))[0]!.suspended,true);
+    await run(outflow("withdrawn",treasury,3,6000000n));
+    assert.equal((await db.query("select suspended from paytag.checkpoint"))[0]!.suspended,false);
+    const [row]=await list(db,scope);
+    assert.equal(row!.refunded,"4000000");
+    assert.equal(row!.withdrawn,"6000000");
+    assert.equal((await db.query("select next_ledger from paytag.checkpoint"))[0]!.next_ledger,11);
+  } finally {await db.close();}
+});

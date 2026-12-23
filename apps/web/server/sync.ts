@@ -6,6 +6,7 @@ try {
   const db = await database();
   try {
     const data = await statement(db, context());
+    if (data.suspended) throw new Error("Incomplete evidence");
     const paid = data.fees.filter(f => f.hash);
     console.log(data.local ? "Local PostgreSQL" : "Supabase", {
       invoices:data.fees.length, paid:paid.length, receipts:new Set(paid.map(f=>f.hash)).size,
