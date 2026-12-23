@@ -4,9 +4,14 @@
 
 - Hosted startup verified by the operator with `[PAYTAG_VAULT_OK]` and `[PAYTAG_DB_OK] PostgreSQL TLS and schema ready.`
 - Vault `CAXGUYMOAYK6BV3KDXP2Y4J2DQ5JAXZMHBS5Z4JTTB2PPMWOCG6RGZEX`
-- Gate 1 · Ledger 6395564 · [9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d](https://horizon-testnet.stellar.org/transactions/9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d)
+- Library + Laboratory · 2.00 USDC · Ledger 6395564 · [9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d](https://horizon-testnet.stellar.org/transactions/9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d)
+- Tuition + Examination + Transportation · 7.50 USDC · Ledger 6400645 · [125ddbdd0ca1aac057457f341c992dd7fc77f8ebd2d77ab4748129411fdfd6e7](https://horizon-testnet.stellar.org/transactions/125ddbdd0ca1aac057457f341c992dd7fc77f8ebd2d77ab4748129411fdfd6e7)
 
-For the five-invoice limit, keep the existing environment, database and commands. Deploy the latest build/gate-3 commit if auto-deploy is off. Check both startup markers and successful sync, then refresh the private statement and confirm “Choose up to five invoices per Testnet payment.” After merging, switch the Render branch to main before deleting the old branch.
+## Release Recording 01
+
+1. Keep the service, database, environment and build commands. Deploy the updated branch before any registration. Confirm both startup markers and a successful sync. Before registration expect five paid invoices, two receipts and zero open. No migration or reset is needed.
+2. Merge [PR #2](https://github.com/kirushkio/paytag/pull/2) after checks. In Render open the service → Settings → Build & Deploy → Branch → Edit. Set `main` and save. If necessary use Manual Deploy → Deploy latest commit. Verify the merge commit, logs and both receipts before deleting the old branch.
+3. Follow the [two screenshot checkpoints](demo.md). After registration expect ten invoices, five paid and two receipts. A successful full recording payment produces ten paid and three receipts. Keep the registration-capable release deployed after registration. Older code cannot reconcile the new routes.
 
 ## Recreate the service
 

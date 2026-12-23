@@ -1,6 +1,6 @@
 # Gate 2 private statement
 
-The public five-invoice demo uses synthetic labels, amounts and sample addresses. The separate private statement belongs to the configured Testnet Customer and Gate 1 vault. The demo uses the same five example fees as the original registration. The live balance starts with Library and Laboratory paid, 7.50 USDC outstanding, and a limit of five invoices per payment. No new invoices or transfers are created during setup.
+The public five-invoice demo uses synthetic labels, amounts and sample addresses. The separate private statement belongs to the configured Testnet Customer and Gate 1 vault. The demo uses the same five example fees as the original registration. Both original batches are settled. The private limit is five invoices per payment. No new invoices or transfers are created during setup.
 
 ## Supabase setup
 
@@ -26,7 +26,7 @@ npm run build
 npm start
 ```
 
-Sync creates the private tables, seeds the five rows once and reconciles the Gate 1 hash. The initial expected counts are five invoices, two paid, one receipt. The active database is identified in sync output and on the unlocked page. Switching storage creates an independent database. Recover any later payments by their transaction hashes before checkout. The verified historical snapshot is a test fixture. Gate 3 requires continuous ledger evidence to enable checkout.
+Sync creates the private tables, seeds the five rows once and reconciles the Gate 1 hash. After both original batches expect five paid and two receipts before recording registration. The active database is identified in sync output and on the unlocked page. Switching storage creates an independent database. Recover any later payments by their transaction hashes before checkout. The verified historical snapshot is a test fixture. Gate 3 requires continuous ledger evidence to enable checkout.
 
 ## Customer flow
 
@@ -39,7 +39,7 @@ Sync creates the private tables, seeds the five rows once and reconciles the Gat
 
 Only the browser sends the signed transaction to Stellar. Before that submission the server stores the hash and expiry of the checked unsigned transaction. One outstanding reservation per statement prevents concurrent submissions. A crash before broadcast can leave a temporary reservation until ledger expiry. Confirmation requires a successful transaction with the configured source, exact authorization tree, registered routes, expected units and complete ordered events. The transaction metadata and indexed events must match. Receipts and allocations commit together, with unique constraints against replay and cross-credit. Pending status is recovered on demand. The same sync command supports scheduled ingestion.
 
-The scope is the original five full-payment invoices on one Testnet vault. No general invoice editor, additional customers, partial checkout, or archival backfill is included. These synthetic labels and public Testnet transaction details are unsuitable for confidential student data.
+The scope includes the original five and the separately registered Recording 01 set on one Testnet vault. No general invoice editor, additional customers, partial checkout, or archival backfill is included. These synthetic labels and public Testnet transaction details are unsuitable for confidential student data.
 
 Run `npm run test:db -w @paytag/web` for isolated database tests. Run `npm test`, `npm run typecheck` and `npm run test:browser` for the remaining JavaScript checks. Browser tests simulate the extension and private session responses.
 

@@ -4,7 +4,8 @@
 
 - Hosted startup verified by the operator with `[PAYTAG_VAULT_OK]` and `[PAYTAG_DB_OK] PostgreSQL TLS and schema ready.`
 - Vault `CAXGUYMOAYK6BV3KDXP2Y4J2DQ5JAXZMHBS5Z4JTTB2PPMWOCG6RGZEX`
-- Gate 1 · Ledger 6395564 · [9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d](https://horizon-testnet.stellar.org/transactions/9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d)
+- Library + Laboratory · 2.00 USDC · Ledger 6395564 · [9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d](https://horizon-testnet.stellar.org/transactions/9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d)
+- Tuition + Examination + Transportation · 7.50 USDC · Ledger 6400645 · [125ddbdd0ca1aac057457f341c992dd7fc77f8ebd2d77ab4748129411fdfd6e7](https://horizon-testnet.stellar.org/transactions/125ddbdd0ca1aac057457f341c992dd7fc77f8ebd2d77ab4748129411fdfd6e7)
 
 PayTag lets a college distinguish two equal USDC fees in one Stellar transaction. Each invoice has a tagged vault address. One Varial payment signature authorizes the selected transfers, and the server checks the matching allocations before issuing a receipt.
 
@@ -16,13 +17,15 @@ PayTag lets a college distinguish two equal USDC fees in one Stellar transaction
 
 | Invoice | USDC | Original private statement |
 |---|---:|---|
-| Tuition | 5.00 | Open |
-| Examination | 2.00 | Open |
+| Tuition | 5.00 | Paid |
+| Examination | 2.00 | Paid |
 | Library | 1.00 | Paid |
 | Laboratory | 1.00 | Paid |
-| Transportation | 0.50 | Open |
+| Transportation | 0.50 | Paid |
 
-The public example totals 9.50 USDC. The private statement reconciled two tagged transfers, two allocations and one 2.00 USDC batch at ledger 6395564. The initial outstanding amount is 7.50 USDC. The operator observed one signing prompt. [Inspect the transaction on Horizon](https://horizon-testnet.stellar.org/transactions/9cfa9ea34f6cc6b756dae0520088fd1df92e36911f4995b80cdeaf92bd05e24d).
+The original statement is settled. Five tagged transfers and five allocations total **9.50 USDC**, with **0.00 USDC outstanding**. The first payment had one observed signing prompt. The second has one on-chain signature. Wallet prompts cannot be counted from ledger data.
+
+[Recording 01](docs/demo.md) adds five distinct fees totaling 4.50 USDC after Merchant registration. The public 9.50 example stays read-only. The private view keeps both original receipts.
 
 Use Node 24.22.3 and npm from the repository root. For the public sample alone run `npm ci`, then `npm run dev` and open [localhost:3000](http://localhost:3000).
 
@@ -62,4 +65,4 @@ Build with the release and public role settings to exercise wallet browser tests
 
 ## Release boundaries
 
-This is a single-vault Testnet demo. Three simulation rounds covered sizes 1–5. Only the original two-line payment has a confirmed receipt in the recorded evidence. No mainnet, partial checkout, surplus returns, general multi-customer issuance or automatic archival backfill is enabled. See [deployment and rollback](docs/deployment.md) before hosting.
+This is a single-vault Testnet demo. Three simulation rounds covered sizes 1–5. The two-line and three-line payments have confirmed receipts. No mainnet, partial checkout, surplus returns, general multi-customer issuance or automatic archival backfill is enabled. See [deployment and rollback](docs/deployment.md) before hosting.

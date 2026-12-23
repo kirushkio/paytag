@@ -27,3 +27,5 @@ select kind,count(*),sum(units) from paytag.outflow group by kind;
 ```
 
 At the original demo state expect 10 events, one receipt and two allocations totaling 20000000 units in each projection. No live outflows are required. The database suite tests split pages, replay after restart, conflicting data, lost history, missing transfers, wrong destination, overdraw and recovery.
+
+After ledger 6400645 the original statement has 17 events, two receipts and five allocations totaling 95000000 units. Recording 01 adds five registration events before checkout and eleven payment events if paid as a single batch. A clean replay can encounter registration and payment in one checkpoint window. It validates the payment against the manifest and commits registration before the allocation foreign keys. It never resets the previous checkpoint.

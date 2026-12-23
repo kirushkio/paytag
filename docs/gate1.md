@@ -49,3 +49,17 @@ Recheck during RPC retention using the original public role settings and release
 ```sh
 node --env-file=apps/web/.env.local --use-env-proxy --use-system-ca scripts/verify-gate1.ts
 ```
+
+## Settlement of the remaining original fees
+
+[Horizon transaction](https://horizon-testnet.stellar.org/transactions/125ddbdd0ca1aac057457f341c992dd7fc77f8ebd2d77ab4748129411fdfd6e7) succeeded at ledger 6400645 on 2026-12-23 at 11:54:43 UTC. One Customer signature verified over one Testnet transaction containing one pay_batch. The actual prompt count was not recorded. Horizon charged 257760 stroops (0.0257760 XLM) against a maximum of 297716 stroops.
+
+RPC returned seven matching events. Each event ID starts with `0027490560948400128-` followed by the ten-digit suffix below.
+
+| Fee | Tag | USDC | Transfer | Allocation |
+|---|---|---:|---|---|
+| Tuition | 4262205668486519744 | 5.00 | 0000000000 | 0000000001 |
+| Examination | 6897776364166304945 | 2.00 | 0000000002 | 0000000003 |
+| Transportation | 1695017776983241962 | 0.50 | 0000000004 | 0000000005 |
+
+The batch event ended in 0000000006 and totaled 75000000 units. The Customer held 10.50 USDC with zero selling liabilities. Both get_managed_held and get_vault_balance returned 95000000 units (9.50 USDC). All original invoices were paid. No outflows were needed.

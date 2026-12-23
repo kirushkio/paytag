@@ -14,8 +14,8 @@ import { formatAmount } from "../../../packages/domain/src/money";
 
 type Step = keyof typeof labels;
 const server = new rpc.Server(TESTNET.rpc, {timeout: 20000});
-const labels = {upload: "Upload release WASM", deploy: "Deploy vault", register: "Register 5 invoices"};
-const key = (plan: Plan, step: Step) => "paytag:testnet:" + plan.vault.contractId() + ":" + step;
+const labels = {upload: "Upload release WASM", deploy: "Deploy vault", register: "Register 5 recording invoices"};
+const key = (plan: Plan, step: Step) => "paytag:testnet:" + plan.vault.contractId() + ":" + (step === "register" ? "recording01" : step);
 
 function receipt(plan: Plan, step: Step): {hash: string; until: number} | null {
   const stored = localStorage.getItem(key(plan, step));
@@ -28,7 +28,7 @@ function receipt(plan: Plan, step: Step): {hash: string; until: number} | null {
 }
 
 async function review(plan: Plan, wait = false) {
-  let stage = await nextStage(server, plan);
+  let stage = await nextStage(server, plan, true);
   // Keep a signed attempt locked until the ledger proves success, failure or expiry.
   if (stage !== "verified") {
     const attempt = receipt(plan, stage);
@@ -40,7 +40,7 @@ async function review(plan: Plan, wait = false) {
           throw new Error("Transaction failed or expired. Refresh to check before retrying.");
         }
         if (tx.status === "SUCCESS") {
-          const next = await nextStage(server, plan);
+          const next = await nextStage(server, plan, true);
           if (next === stage) throw new Error("Awaiting ledger update. Refresh to check confirmation.");
           stage = next;
           break;
@@ -91,7 +91,7 @@ export function VaultSetup({wallets, release, busy, setBusy}: {
     try {
       const wallet = await checkWallet(address, true);
       setNotice("Simulating on Stellar Testnet…");
-      const tx = stage === "register" ? await prepareRegistration(server, plan)
+      const tx = stage === "register" ? await prepareRegistration(server, plan, true)
         : await prepareStep(server, plan, stage);
       await checkWallet(address, false);
       if (receipt(plan, stage)) throw new Error("Refresh to check the original submission.");
@@ -124,8 +124,8 @@ export function VaultSetup({wallets, release, busy, setBusy}: {
   return <div className="vaultSetup">
     <div className="trustControls">
       <div className="trustAccount">
-        <strong>{state?.stage === "verified" ? "5 invoices verified" :
-          state?.stage === "register" ? "Vault configuration verified" : "Testnet vault deployment"}</strong>
+        <strong>{state?.stage === "verified" ? "5 recording invoices verified" :
+          state?.stage === "register" ? "Recording 01 · Original five paid" : "Testnet vault deployment"}</strong>
         <p>Merchant owns the vault. Fees use test XLM only. No USDC moves.</p>
       </div>
       {state && state.stage !== "verified" &&
@@ -137,13 +137,13 @@ export function VaultSetup({wallets, release, busy, setBusy}: {
       <code>{state.plan.vault.contractId()}</code>
     </>}
     {state && ["register", "verified"].includes(state.stage) && <details>
-      <summary>Review 5 invoices · 9.50 USDC total</summary>
-      {invoices(state.plan).map(item => <p key={item.name}>
+      <summary>Review 5 recording invoices · 4.50 USDC total</summary>
+      {invoices(state.plan, true).map(item => <p key={item.name}>
         {item.name} · {formatAmount(item.units)} USDC · Route <code>{item.id.toString()}</code>
       </p>)}
       <p>Due {due} · Full payments only</p>
     </details>}
-    {hashes.register && <><p>Registration transaction</p><code>{hashes.register}</code></>}
+    {hashes.register && <><p>Recording registration transaction</p><code>{hashes.register}</code></>}
     {hashes.upload && <><p>Upload transaction</p><code>{hashes.upload}</code></>}
     {hashes.deploy && <><p>Deployment transaction</p><code>{hashes.deploy}</code></>}
     <details>

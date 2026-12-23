@@ -1,4 +1,4 @@
-import { hash, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
+import { scValToNative, hash, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
 import { inspectVault, read, transaction, type Plan } from "./deployment.ts";
 
 const sc = xdr.ScVal;
@@ -8,10 +8,15 @@ const fees = [
   ["Examination", 200], ["Transportation", 50],
 ] as const;
 
-export function invoices(plan: Plan) {
-  const digest = (name: string) => hash(new TextEncoder().encode("Gate1/" + plan.vault.contractId() + "/" + name));
+const recordingFees = [
+  ["Art studio", 50], ["Music room", 50], ["Field trip", 200],
+  ["Sports", 100], ["Printing", 50],
+] as const;
+
+export function invoices(plan: Plan, recording = false) {
+  const digest = (name: string) => hash(new TextEncoder().encode((recording ? "Recording01/" : "Gate1/") + plan.vault.contractId() + "/" + name));
   const group = sc.scvBytes(digest("group"));
-  return fees.map(([name, cents]) => {
+  return (recording ? recordingFees : fees).map(([name, cents]) => {
     const id = new DataView(Uint8Array.from(digest(name)).buffer).getBigUint64(0);
     const units = BigInt(cents) * 100000n;
     const fields = {
@@ -24,10 +29,20 @@ export function invoices(plan: Plan) {
   });
 }
 
-export async function nextStage(server: rpc.Server, plan: Plan) {
+export async function nextStage(server: rpc.Server, plan: Plan, recording = false) {
   const stage = await inspectVault(server, plan);
   if (stage !== "verified") return stage;
-  const present = await Promise.all(invoices(plan).map(async ({id, terms}) => {
+  if (recording) {
+    await Promise.all(invoices(plan).map(async ({id, terms, units}) => {
+      const value = await read(server, plan, plan.vault.call("get_invoice", sc.scvU64(id)));
+      const state = scValToNative(value);
+      if (!state || state.gross !== units || state.cancelled || value.type !== "scvMap" ||
+          !value.value?.some(e => e.key.equals(sc.scvSymbol("terms")) && e.val.equals(terms))) {
+        throw new Error("Verify all original paid invoices before recording.");
+      }
+    }));
+  }
+  const present = await Promise.all(invoices(plan, recording).map(async ({id, terms}) => {
     const value = await read(server, plan, plan.vault.call("get_invoice", sc.scvU64(id)));
     if (value.type === "scvVoid") return false;
     if (value.type !== "scvMap" || !value.value?.some(entry =>
@@ -41,9 +56,9 @@ export async function nextStage(server: rpc.Server, plan: Plan) {
   return "register" as const;
 }
 
-export async function prepareRegistration(server: rpc.Server, plan: Plan) {
-  if (await nextStage(server, plan) !== "register") throw new Error("Refresh to check registration.");
-  const args = [sc.scvVec(invoices(plan).map(item => item.terms))];
+export async function prepareRegistration(server: rpc.Server, plan: Plan, recording = false) {
+  if (await nextStage(server, plan, recording) !== "register") throw new Error("Refresh to check registration.");
+  const args = [sc.scvVec(invoices(plan, recording).map(item => item.terms))];
   const op = plan.vault.call("register_many", ...args);
   const tx = transaction(await server.getAccount(plan.merchant), op);
   const sim = await server.simulateTransaction(tx);

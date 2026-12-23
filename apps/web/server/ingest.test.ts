@@ -1,10 +1,12 @@
+import {Contract} from "@stellar/stellar-sdk";
+import {invoices} from "../../../packages/stellar/src/registration.ts";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {Address, nativeToScVal, rpc, xdr} from "@stellar/stellar-sdk";
 import {connect} from "./database.ts";
 import {collect} from "./pages.ts";
-import {advance,applyOutflow} from "./ingest.ts";
-import {post,list} from "./statement.ts";
+import {advance,applyOutflow,projectRegistration} from "./ingest.ts";
+import {post,list,seed,type context} from "./statement.ts";
 import archive from "./gate1-archive.json" with {type:"json"};
 import {TESTNET} from "../../../packages/stellar/src/network.ts";
 import {gateVault} from "../../../packages/stellar/src/gate-payment.ts";
@@ -67,5 +69,30 @@ test("rollback preserves checkpoint on missing or invalid outflows, then reconci
     assert.equal(row!.refunded,"4000000");
     assert.equal(row!.withdrawn,"6000000");
     assert.equal((await db.query("select next_ledger from paytag.checkpoint"))[0]!.next_ledger,11);
+  } finally {await db.close();}
+});
+
+test("recording rows require five verified registrations and preserve prior receipts", async()=>{
+  const ctx={scope:"recording",payer,plan:{vault:new Contract(gateVault)}} as ReturnType<typeof context>;
+  const drafts=invoices(ctx.plan,true);
+  assert.equal(new Set([...invoices(ctx.plan),...drafts].map(d=>d.id)).size,10);
+  assert.equal(drafts.reduce((sum,d)=>sum+d.units,0n),45000000n);
+  const events=drafts.map(d=>event(gateVault,[sc.scvSymbol("registered"),sc.scvU32(1),sc.scvU64(d.id)],
+    map({terms:d.terms,version:sc.scvU32(1)})));
+  const db=await connect(undefined,"memory://");
+  try {
+    await seed(db,ctx);
+    await post(db,ctx.scope,archive.proof);
+    const original=await list(db,ctx.scope);
+    const register=(items:typeof events)=>db.atomic(q=>projectRegistration(q,ctx,items));
+    await assert.rejects(register(events.slice(1)));
+    await assert.rejects(register([...events.slice(0,4),events[0]!]));
+    assert.deepEqual(await list(db,ctx.scope),original);
+    await register(events);
+    await assert.rejects(register(events));
+    const rows=await list(db,ctx.scope);
+    assert.deepEqual(rows.slice(0,5),original);
+    assert.deepEqual(rows.slice(5).map(r=>r.route),drafts.map(d=>String(d.id)));
+    assert.ok(rows.slice(5).every(r=>!r.hash));
   } finally {await db.close();}
 });

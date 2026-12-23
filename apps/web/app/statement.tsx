@@ -139,7 +139,7 @@ export default function Statement({ invoices: sample, wallets, release }: { invo
               <strong>{formatAmount(BigInt(item.units))}</strong>
             </label>;
           })}
-          {!invoices.length && <p className="panelTitle">All five invoices have been paid.</p>}
+          {!invoices.length && <p className="panelTitle">All invoices have been paid.</p>}
           <div className="balance">Total outstanding <strong>{due} USDC</strong></div>
         </section>
         <aside>
@@ -178,7 +178,7 @@ export default function Statement({ invoices: sample, wallets, release }: { invo
         <h3>How do I choose fees?</h3>
         <p>Toggle any invoice to include it in your total. You can review five sample fees or pay up to five open private invoices at once.</p>
         <h3>How are equal fees kept separate?</h3>
-        <p>Each invoice has its own route to the college vault. Select Library and Laboratory, then expand each row in the review to compare their addresses.</p>
+        <p>Each invoice has its own route to the college vault. Select two fees, then expand each row in the review to compare their addresses.</p>
         <h3>Can I send funds?</h3>
         <p>Never send funds to a sample address. Unlock the private statement for Testnet payments. Varial will show the network fee in XLM.</p>
       </div> : <>
