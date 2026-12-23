@@ -41,12 +41,12 @@ export function deployment(merchant: string, treasury: string, wasm: Uint8Array)
 
 export type Plan = ReturnType<typeof deployment>;
 
-function transaction(account: Account, operation: xdr.Operation) {
+export function transaction(account: Account, operation: xdr.Operation) {
   return new TransactionBuilder(account, {fee: BASE_FEE, networkPassphrase})
     .addOperation(operation).setTimeout(180).build();
 }
 
-async function read(server: rpc.Server, plan: Plan, operation: xdr.Operation) {
+export async function read(server: rpc.Server, plan: Plan, operation: xdr.Operation) {
   const simulation = await server.simulateTransaction(transaction(new Account(plan.merchant, "0"), operation));
   if (!rpc.Api.isSimulationSuccess(simulation) || !simulation.result || rpc.Api.isSimulationRestore(simulation)) {
     throw new Error("Testnet could not verify the contract. Refresh to retry.");

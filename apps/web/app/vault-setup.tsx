@@ -3,14 +3,18 @@
 import { useEffect, useState } from "react";
 import { Transaction, rpc } from "@stellar/stellar-sdk";
 import {
-  deployment, inspectVault, networkPassphrase, prepareStep, RELEASE_SHA256, type Plan, type Step,
+  deployment, networkPassphrase, prepareStep, RELEASE_SHA256, type Plan,
 } from "../../../packages/stellar/src/deployment";
 import { TESTNET } from "../../../packages/stellar/src/network";
 import { checkWallet, verifySigned } from "./trustline";
 import type { Wallets } from "./trustline-panel";
 
+import { nextStage, prepareRegistration, invoices, due } from "../../../packages/stellar/src/registration";
+import { formatAmount } from "../../../packages/domain/src/money";
+
+type Step = keyof typeof labels;
 const server = new rpc.Server(TESTNET.rpc, {timeout: 20000});
-const labels = {upload: "Upload release WASM", deploy: "Deploy vault"};
+const labels = {upload: "Upload release WASM", deploy: "Deploy vault", register: "Register 5 invoices"};
 const key = (plan: Plan, step: Step) => "paytag:testnet:" + plan.vault.contractId() + ":" + step;
 
 function receipt(plan: Plan, step: Step): {hash: string; until: number} | null {
@@ -18,13 +22,13 @@ function receipt(plan: Plan, step: Step): {hash: string; until: number} | null {
   if (!stored) return null;
   const data = JSON.parse(stored);
   if (!/^[0-9a-f]{64}$/.test(data.hash) || !Number.isSafeInteger(data.until)) {
-    throw new Error("Invalid deployment receipt.");
+    throw new Error("Invalid transaction receipt.");
   }
   return data;
 }
 
 async function review(plan: Plan, wait = false) {
-  let stage = await inspectVault(server, plan);
+  let stage = await nextStage(server, plan);
   // Keep a signed attempt locked until the ledger proves success, failure or expiry.
   if (stage !== "verified") {
     const attempt = receipt(plan, stage);
@@ -33,10 +37,10 @@ async function review(plan: Plan, wait = false) {
         const tx = await server.getTransaction(attempt.hash);
         if (tx.status === "FAILED" || (tx.status === "NOT_FOUND" && tx.latestLedgerCloseTime > attempt.until)) {
           localStorage.removeItem(key(plan, stage));
-          throw new Error("Deployment transaction failed or expired. Refresh to check before retrying.");
+          throw new Error("Transaction failed or expired. Refresh to check before retrying.");
         }
         if (tx.status === "SUCCESS") {
-          const next = await inspectVault(server, plan);
+          const next = await nextStage(server, plan);
           if (next === stage) throw new Error("Awaiting ledger update. Refresh to check confirmation.");
           stage = next;
           break;
@@ -67,7 +71,7 @@ export function VaultSetup({wallets, release, busy, setBusy}: {
       if (!release) throw new Error("Build the release WASM before building the preview.");
       const bytes = Uint8Array.from(atob(release), ch => ch.charCodeAt(0));
       const plan = deployment(wallets.Merchant, wallets.Treasury, bytes);
-      setHashes({upload: receipt(plan, "upload")?.hash, deploy: receipt(plan, "deploy")?.hash});
+      setHashes({upload: receipt(plan, "upload")?.hash, deploy: receipt(plan, "deploy")?.hash, register: receipt(plan, "register")?.hash});
       const result = await review(plan);
       if (current) {
         setState(result);
@@ -87,7 +91,8 @@ export function VaultSetup({wallets, release, busy, setBusy}: {
     try {
       const wallet = await checkWallet(address, true);
       setNotice("Simulating on Stellar Testnet…");
-      const tx = await prepareStep(server, plan, stage);
+      const tx = stage === "register" ? await prepareRegistration(server, plan)
+        : await prepareStep(server, plan, stage);
       await checkWallet(address, false);
       if (receipt(plan, stage)) throw new Error("Refresh to check the original submission.");
       setNotice(labels[stage] + " · Review in Varial · Max fee " + (Number(tx.fee) / 1e7).toFixed(7) + " test XLM");
@@ -119,7 +124,8 @@ export function VaultSetup({wallets, release, busy, setBusy}: {
   return <div className="vaultSetup">
     <div className="trustControls">
       <div className="trustAccount">
-        <strong>{state?.stage === "verified" ? "Vault configuration verified" : "Testnet vault deployment"}</strong>
+        <strong>{state?.stage === "verified" ? "5 invoices verified" :
+          state?.stage === "register" ? "Vault configuration verified" : "Testnet vault deployment"}</strong>
         <p>Merchant owns the vault. Fees use test XLM only. No USDC moves.</p>
       </div>
       {state && state.stage !== "verified" &&
@@ -127,9 +133,17 @@ export function VaultSetup({wallets, release, busy, setBusy}: {
     </div>
     <div role="status">{notice}</div>
     {state && <>
-      <p>{state.stage === "verified" ? "Contract ID" : "Expected contract ID"}</p>
+      <p>{["register", "verified"].includes(state.stage) ? "Contract ID" : "Expected contract ID"}</p>
       <code>{state.plan.vault.contractId()}</code>
     </>}
+    {state && ["register", "verified"].includes(state.stage) && <details>
+      <summary>Review 5 invoices · 9.50 USDC total</summary>
+      {invoices(state.plan).map(item => <p key={item.name}>
+        {item.name} · {formatAmount(item.units)} USDC · Route <code>{item.id.toString()}</code>
+      </p>)}
+      <p>Due {due} · Full payments only</p>
+    </details>}
+    {hashes.register && <><p>Registration transaction</p><code>{hashes.register}</code></>}
     {hashes.upload && <><p>Upload transaction</p><code>{hashes.upload}</code></>}
     {hashes.deploy && <><p>Deployment transaction</p><code>{hashes.deploy}</code></>}
     <details>

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 import { checkAuthorization, deployment, inspectVault } from "../packages/stellar/src/deployment.ts";
 import { TESTNET } from "../packages/stellar/src/network.ts";
+import { invoices } from "../packages/stellar/src/registration.ts";
 
 const file = "target/wasm32v1-none/release/paytag_vault.wasm";
 const skip = !existsSync(file) && "Build the release WASM to run deployment checks";
@@ -86,4 +87,20 @@ test("resume deployment from ledger code and verify the exact on-chain config", 
   assert.equal(await inspectVault(server, plan), "verified");
   config = deployment(treasury, merchant, wasm).config;
   await assert.rejects(inspectVault(server, plan), /mismatch/);
+});
+
+test("Gate 1 uses five stable routes and two distinct full-dollar invoices", {skip}, () => {
+  const plan = deployment(merchant, treasury, readFileSync(file));
+  const rows = invoices(plan);
+  assert.equal(new Set(rows.map(row => row.id)).size, 5);
+  assert.deepEqual(rows.map(row => row.id), invoices(plan).map(row => row.id));
+  assert.deepEqual(rows.slice(0, 2).map(row => row.name), ["Library", "Laboratory"]);
+  assert.deepEqual(rows.map(row => row.units), [10000000n, 10000000n, 50000000n, 20000000n, 5000000n]);
+  for (const row of rows) {
+    const draft = scValToNative(row.terms);
+    assert.equal(draft.id, row.id);
+    assert.equal(draft.face, row.units);
+    assert.equal(draft.partial, false);
+    assert.deepEqual(draft.group, scValToNative(rows[0]!.terms).group);
+  }
 });
