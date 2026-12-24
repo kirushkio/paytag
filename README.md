@@ -1,17 +1,44 @@
 # PayTag Batch
 
-**[Open PayTag Batch](https://paytag-su4r.onrender.com/)**
+**One checkout. Multiple invoices. Automatic reconciliation on Stellar.**
+
+[Open PayTag Batch](https://paytag-su4r.onrender.com/) · [Watch the 2:46 demo video](https://youtu.be/V3O5jt-vAAc)
+
+## Problem
+
+A merchant has five invoices for 0.50 USDC each. Three payments arrive for that amount. Which invoices can the merchant mark paid? A transaction hash identifies a transaction, but the amount alone cannot tell the merchant which bill the customer meant to settle. Matching wallet records to receipts and messages takes time and can leave the wrong invoice open.
+
+## Solution
+
+The Merchant registers each invoice with a unique muxed W-address. Each address combines the same Soroban vault with a different invoice tag. The Customer selects up to five invoices from one registration and approves one atomic `pay_batch` transaction in Varial. If any transfer fails, the entire batch rolls back.
+
+PayTag verifies each tagged USDC transfer against its invoice and allocation before marking it **Paid**. Each invoice has its own allocation and receipt details under the shared transaction hash. The Merchant can check which bills were settled, and Treasury can see how much the vault still holds.
+
+## Use cases beyond college
+
+- **Rent and utilities** — Match equal monthly payments to a specific unit, service or billing period.
+- **Subscriptions and SaaS** — Collect recurring fees and add-ons together while keeping each charge traceable.
+- **Freelancers and agencies** — Let a client settle several project milestones in one checkout.
+- **Marketplaces and B2B invoicing** — Match a buyer’s payment to multiple orders or purchase invoices from the same merchant.
+
+## Try PayTag Batch
 
 - **Try Demo** lets you create up to five invoices or load five examples. Practice registration, checkout, receipts and Treasury review with a simulated wallet. Reset for another take.
 - **Live Wallet App** lets the configured Merchant create and register invoices on Stellar Testnet. The Customer unlocks the statement and pays up to five invoices from one registration. Merchant and Treasury can sign a view-only message to verify Paid rows and allocations. See the [recording guide](docs/demo.md).
 
-Render Free may take a minute to wake up.
+Render Free may take a minute to wake up. The hosted deployment was verified with Supabase PostgreSQL and real Varial sign-in. Signing the view-only message unlocks the private statement without authorizing a payment.
+
+## What the live demo shows
+
+The [recorded checkout](https://youtu.be/V3O5jt-vAAc?t=62) took place after the public snapshot below. The Merchant registered **Library, Food, Studio, Dance and Lab** on Stellar Testnet ledger **6414119**. Each invoice was **0.25 USDC**. The Customer paid all five in one **1.25 USDC** transaction, verified on ledger **6414128**.
+
+The Merchant board shows the paid invoices and zero open invoices. The Treasury summary in the source recording shows **26 paid invoices** across **7 batches**, with **21.00 USDC held**. That cumulative amount includes earlier payments. The latest checkout contributed 1.25 USDC.
 
 ## Historical Testnet evidence
 
-[Verified Payments](https://paytag-su4r.onrender.com/judge-proof) is a separate read-only backup. Three verified Stellar Testnet payments settled **14.00 USDC** across ten invoices with **0.00 USDC outstanding**. Simulated receipts never appear here.
+[Verified Payments](https://paytag-su4r.onrender.com/judge-proof) is a read-only historical backup snapshot of **10 invoices, 3 batches and 14.00 USDC** settled, with **0.00 USDC outstanding** for those invoices. It excludes later live batches and simulated receipts.
 
-## Verify the batches
+### Verify the three historical batches
 
 Open a batch to compare each invoice route with its transfer and allocation IDs. In the third batch, Art studio, Music room and Printing each cost 0.50 USDC. Distinct tags let the vault allocate each payment to the right invoice. Select a hash to inspect its Horizon transaction.
 
@@ -66,7 +93,7 @@ Open `/customer`. Choose Customer in Varial, switch to Test Net and select **Unl
 - [Vault](contracts/paytag-vault/src/lib.rs) checks the owner, network, token, group, intent, version, amount and expiry. Treasury withdrawals and refunds draw from individual allocations.
 - [Checkout](packages/stellar/src/checkout.ts) simulates and checks the exact payment and transfer authorizations. The browser broadcasts after a durable hash reservation.
 - [Ingestion](apps/web/server/ingest.ts) follows RPC pages, reconstructs transactions, checks token and vault evidence, and commits complete ranges with their checkpoints. Unverified ranges pause checkout. Refunds and withdrawals reduce held balances without rewriting the original receipt.
-- [PostgreSQL](apps/web/server/schema.sql) isolates private records from anonymous access. The server verifies one-use wallet challenges and scopes sessions to individual roles. Local mode uses PGlite. Hosted Supabase verification is deferred to deployment.
+- [PostgreSQL](apps/web/server/schema.sql) isolates private records from anonymous access. The server verifies one-use wallet challenges and scopes sessions to individual roles. Local mode uses PGlite. The hosted app uses Supabase PostgreSQL with verified TLS.
 
 ## Checks
 
@@ -84,4 +111,4 @@ Build with the release and public role settings to exercise wallet browser tests
 
 ## Release boundaries
 
-This is a single-vault Testnet demo. Three simulation rounds covered sizes 1–5. The two-line, three-line and five-line payments have confirmed receipts. No mainnet, partial checkout, surplus returns, general multi-customer issuance or automatic archival backfill is enabled. See [deployment and rollback](docs/deployment.md) before hosting.
+The live demo runs on Stellar Testnet with one Merchant, one configured Customer and one Soroban vault. Try Demo uses a simulated wallet. Multi-customer selection and issuance are future work. Three simulation rounds covered sizes 1–5. The two-line, three-line and five-line payments have confirmed receipts. No mainnet, partial checkout, surplus returns or automatic archival backfill is enabled. See [deployment and rollback](docs/deployment.md) before hosting.
